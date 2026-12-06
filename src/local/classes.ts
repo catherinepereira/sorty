@@ -25,8 +25,11 @@ export async function deleteClass(
   const label = slugify(className);
   const items = itemsFor(ds, className);
   const doomed = new Set(items.map((i) => i.item_id));
+  // file by file, an opened folder can keep the class in a folder not named by its slug
   for (const item of items) {
-    if (!isBinned(item)) await backup(root, join(root, item.local_path));
+    if (isBinned(item)) continue;
+    await backup(root, join(root, item.local_path));
+    await remove(join(root, item.local_path));
   }
   ds.items = ds.items.filter((i) => !doomed.has(i.item_id));
   ds.subjects = ds.subjects.filter((s) => s !== label);
@@ -52,7 +55,7 @@ export async function renameClass(
   await mkdirs(join(root, newLabel));
   let moved = 0;
   for (const item of itemsFor(ds, oldName)) {
-    await moveItemToLabel(root, item, newLabel);
+    await moveItemToLabel(ds, root, item, newLabel);
     moved += 1;
   }
   ds.subjects = ds.subjects.map((s) => (s === oldLabel ? newLabel : s));
@@ -76,7 +79,7 @@ export async function mergeClasses(
     const label = slugify(name);
     if (label === target) continue;
     for (const item of itemsFor(ds, name)) {
-      await moveItemToLabel(root, item, target);
+      await moveItemToLabel(ds, root, item, target);
       moved += 1;
     }
     ds.subjects = ds.subjects.filter((s) => s !== label);

@@ -39,6 +39,10 @@ export interface DatasetSummary {
   pending: number;
   subjects: number;
   thumbnail: string;
+  // the folder's name when the dataset was opened from the computer
+  folder: string | null;
+  // the user must allow the folder again before Sorty can read it
+  needs_access: boolean;
 }
 
 export interface DatasetDetail {
@@ -48,6 +52,7 @@ export interface DatasetDetail {
   sources: string[];
   stats: { total: number; pending: number; valid: number; invalid: number };
   locks: { splits: boolean; review: boolean };
+  folder: string | null;
   items: Item[];
 }
 

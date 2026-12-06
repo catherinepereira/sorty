@@ -82,6 +82,7 @@ export function DatasetPage() {
   const {
     detail,
     loading,
+    blockedFolder,
     selected,
     selectMode,
     load,
@@ -576,6 +577,27 @@ export function DatasetPage() {
     if (next) setOpenItem(next);
   };
 
+  if (blockedFolder)
+    return (
+      <>
+        <AppBar crumbs={<span className="font-semibold">{name}</span>} />
+        <main className="mx-auto max-w-xl px-6 py-16 text-center">
+          <p className="mb-4">
+            This dataset is the folder{" "}
+            <span className="font-semibold">{blockedFolder}</span> on your
+            computer. The browser needs your permission to open it again.
+          </p>
+          <button
+            className={btnPrimary}
+            onClick={async () => {
+              if (await api.requestFolderAccess(name)) load(name);
+            }}
+          >
+            Allow access to {blockedFolder}
+          </button>
+        </main>
+      </>
+    );
   if (loading || !detail) return <AppBar crumbs={name} meta="Loading" />;
 
   const s = detail.stats;
@@ -660,7 +682,9 @@ export function DatasetPage() {
               </span>
             )
           }
-          meta={`${s.total} images, ${detail.subjects.length} classes`}
+          meta={`${s.total} images, ${detail.subjects.length} classes${
+            detail.folder ? `, in the folder ${detail.folder}` : ""
+          }`}
         />
 
         <div className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 pt-5 pb-3.5">
@@ -732,7 +756,9 @@ export function DatasetPage() {
                 Export
               </button>
               <button className={btn} onClick={syncStorage}>
-                Sync with browser storage
+                {detail.folder
+                  ? "Sync with folder"
+                  : "Sync with browser storage"}
               </button>
               <button className={btn} onClick={() => nav(`/d/${name}/bin`)}>
                 Recycle bin

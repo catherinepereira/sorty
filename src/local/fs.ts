@@ -4,10 +4,57 @@
  * Paths are "/"-separated and relative to the OPFS root, mirroring the desktop
  * layout (datasets/<name>/<label>/<file>)
  * Directory handles are cached by path, an uncached lookup walks from the root one segment at a time
+ * A dataset opened from a folder is mounted at datasets/<slug>, so paths under it
+ * resolve inside that folder (see folders.ts)
  */
+
+import { loadFolders } from "./folders";
 
 let rootHandle: Promise<FileSystemDirectoryHandle> | null = null;
 const dirCache = new Map<string, FileSystemDirectoryHandle>();
+
+// mount path ("datasets/<slug>") to the folder's handle
+const mounts = new Map<string, FileSystemDirectoryHandle>();
+let mountsLoaded: Promise<void> | null = null;
+
+function ensureMounts(): Promise<void> {
+  return (mountsLoaded ??= loadFolders().then((folders) => {
+    for (const [slug, handle] of folders)
+      mounts.set(`datasets/${slug}`, handle);
+  }));
+}
+
+export async function mountedAt(
+  path: string,
+): Promise<FileSystemDirectoryHandle | null> {
+  await ensureMounts();
+  return mounts.get(split(path).join("/")) ?? null;
+}
+
+export async function mountedPaths(): Promise<string[]> {
+  await ensureMounts();
+  return [...mounts.keys()];
+}
+
+function dropCached(key: string) {
+  for (const cached of [...dirCache.keys()]) {
+    if (cached === key || cached.startsWith(key + "/")) dirCache.delete(cached);
+  }
+}
+
+export async function mount(path: string, handle: FileSystemDirectoryHandle) {
+  await ensureMounts();
+  const key = split(path).join("/");
+  mounts.set(key, handle);
+  dropCached(key);
+}
+
+export async function unmount(path: string) {
+  await ensureMounts();
+  const key = split(path).join("/");
+  mounts.delete(key);
+  dropCached(key);
+}
 
 function root(): Promise<FileSystemDirectoryHandle> {
   return (rootHandle ??= navigator.storage.getDirectory());
@@ -41,11 +88,14 @@ export async function getDir(
   path: string,
   create = false,
 ): Promise<FileSystemDirectoryHandle> {
-  const key = split(path).join("/");
+  const parts = split(path);
+  const key = parts.join("/");
   const cached = dirCache.get(key);
   if (cached) return cached;
-  let dir = await root();
-  for (const name of split(path)) {
+  await ensureMounts();
+  const mounted = mounts.get(parts.slice(0, 2).join("/"));
+  let dir = mounted ?? (await root());
+  for (const name of mounted ? parts.slice(2) : parts) {
     dir = await dir.getDirectoryHandle(name, { create });
   }
   dirCache.set(key, dir);
@@ -112,10 +162,7 @@ export async function remove(path: string): Promise<void> {
   } catch (e) {
     if (!isNotFound(e)) throw e;
   }
-  const key = split(path).join("/");
-  for (const cached of [...dirCache.keys()]) {
-    if (cached === key || cached.startsWith(key + "/")) dirCache.delete(cached);
-  }
+  dropCached(split(path).join("/"));
 }
 
 /** Move a file, overwriting the destination. Returns false when the source is missing */

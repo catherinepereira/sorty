@@ -5,6 +5,8 @@ import type { DatasetDetail, Item } from "../types";
 interface DatasetStore {
   detail: DatasetDetail | null;
   loading: boolean;
+  // an opened folder that needs the user's permission again before it can be read
+  blockedFolder: string | null;
   selected: Set<string>;
   selectMode: boolean;
 
@@ -20,6 +22,7 @@ interface DatasetStore {
 export const useDataset = create<DatasetStore>((set, get) => ({
   detail: null,
   loading: false,
+  blockedFolder: null,
   selected: new Set(),
   selectMode: false,
 
@@ -27,9 +30,15 @@ export const useDataset = create<DatasetStore>((set, get) => ({
     set({
       loading: true,
       detail: null,
+      blockedFolder: null,
       selected: new Set(),
       selectMode: false,
     });
+    const access = await api.folderAccess(name);
+    if (access && !access.granted) {
+      set({ loading: false, blockedFolder: access.folder });
+      return;
+    }
     const detail = await api.getDataset(name);
     set({ detail, loading: false });
   },

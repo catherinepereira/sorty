@@ -3,8 +3,8 @@
 Image classification dataset tool that runs entirely in the browser. Build a dataset from a
 plain-English description, find the mislabeled and duplicate images, train a classifier,
 and export it all as a zip. It's a static site: no server, no account, no API keys. Datasets
-are stored in the browser's origin private file system (OPFS) and models run on the device,
-with WebGPU when available.
+are stored in the browser's origin private file system (OPFS), or in a folder on the
+computer opened as a dataset, and models run on the device, with WebGPU when available.
 
 Sorty 2.0, the successor to the desktop [Sorty](https://github.com/catherinepereira/sorty-old).
 
@@ -20,6 +20,9 @@ Sorty 2.0, the successor to the desktop [Sorty](https://github.com/catherinepere
   folder's subfolders become classes
 - Import a zip as a new dataset: a Sorty export, or any zip with one folder per class,
   optionally inside `train/`, `test/`, or `valid/`
+- Open a folder on the computer as a dataset (Chrome and Edge). Sorty reads and writes it
+  in place, keeps its own files in the folder's `.sorty/`, and leaves the folder alone when
+  the dataset is removed
 
 ### Review
 
@@ -28,6 +31,8 @@ Sorty 2.0, the successor to the desktop [Sorty](https://github.com/catherinepere
   split, and a search over ids, titles, and source URLs
 - Change an image's class inline, mark it reviewed, or select many (drag across cards)
   and apply status, class, split, and flips in one go
+- Undo the last change, step by step, and see every change on the dataset's History page.
+  The last 50 changes are kept
 - Image view with crop, flip, bounding boxes, duplicate, and keyboard shortcuts
 - Deleted images go to a recycle bin and can be restored
 
@@ -107,5 +112,8 @@ reflect.cv and the other way around.
   Results come back as checkboxes so they can be reviewed before adding.
 - transformers.js fetches its onnxruntime wasm from jsDelivr and the models from Hugging
   Face.
+- Opening a folder needs the File System Access API: Chrome and Edge have it, Brave only
+  with `brave://flags/#file-system-access-api` turned on, Firefox and Safari not at all.
+  After a browser restart, Sorty asks for access to the folder again.
 - Tested in headless Chromium and Edge. Firefox and Safari support OPFS writes differently
   and are untested.

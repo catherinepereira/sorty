@@ -3,7 +3,7 @@
  */
 
 import { join, readFile, walkFiles } from "./fs";
-import { makeId } from "./ids";
+import { makeId, slugify } from "./ids";
 import { IMAGE_EXTS, dimensions } from "./images";
 import {
   MANIFEST_DIR,
@@ -70,12 +70,14 @@ export async function refreshManifest(
     if (parts[0] === MANIFEST_DIR || parts.length < 2) continue;
     if (!IMAGE_EXTS.has(rel.slice(rel.lastIndexOf(".")).toLowerCase()))
       continue;
-    let label = parts[0];
+    let folder = parts[0];
     if (SPLIT_DIRS.has(parts[0].toLowerCase())) {
       // loose files in a split dir have no class to land in
       if (parts.length < 3) continue;
-      label = parts[1];
+      folder = parts[1];
     }
+    // an opened folder can name classes freely ("Bald Eagle"), labels stay slugs
+    const label = slugify(folder);
     if (known.has(rel)) continue;
     ds.items.push(
       newItem({ item_id: await makeId(rel), label, local_path: rel }),

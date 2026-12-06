@@ -4,7 +4,7 @@
  * so storage and manifest keep the <label>/<label>_<id>.<ext> layout. Callers save
  */
 
-import { basename, copyFile, join, moveFile, split } from "./fs";
+import { basename, copyFile, exists, join, moveFile, split } from "./fs";
 import { slugify, makeId } from "./ids";
 import { backup } from "./history";
 import { cropFile, flipFile } from "./images";
@@ -12,6 +12,7 @@ import { forget } from "./media";
 import { badRequest, notFound } from "./errors";
 import {
   SPLIT_DIRS,
+  isBinned,
   touch,
   type Box,
   type Dataset,
@@ -46,6 +47,23 @@ export function itemSplit(localPath: string): string | null {
   return prefix === "val" || prefix === "validation" ? "valid" : prefix;
 }
 
+/**
+ * The folder holding a class's images, preferring one under the same split. It is the
+ * class slug unless an opened folder names it its own way ("Bald Eagle")
+ */
+function classFolder(ds: Dataset, label: string, prefix: string): string {
+  let fallback = label;
+  for (const other of ds.items) {
+    if (other.label !== label || isBinned(other)) continue;
+    const parts = split(other.local_path);
+    const otherPrefix = splitPrefix(other.local_path);
+    const folder = parts[otherPrefix ? 1 : 0];
+    if (otherPrefix === prefix) return folder;
+    fallback = folder;
+  }
+  return fallback;
+}
+
 async function move(root: string, from: string, to: string) {
   forget(join(root, from));
   await moveFile(join(root, from), join(root, to));
@@ -67,7 +85,11 @@ export async function moveItemsToSplit(
   for (const item of ds.items) {
     if (!wanted.has(item.item_id) || itemSplit(item.local_path) === splitName)
       continue;
-    const rel = join(splitName ?? "", item.label, basename(item.local_path));
+    const rel = join(
+      splitName ?? "",
+      classFolder(ds, item.label, splitName ?? ""),
+      basename(item.local_path),
+    );
     await move(root, item.local_path, rel);
     item.local_path = rel;
     moved += 1;
@@ -76,17 +98,26 @@ export async function moveItemsToSplit(
   return moved;
 }
 
-/** Point an item at a class, moving its file and rewriting label and path together */
+/**
+ * Point an item at a class, moving its file and rewriting label and path together.
+ * A file Sorty named <class>_<id> is renamed for the new class, any other name is
+ * kept unless the destination already has a file by that name
+ */
 export async function moveItemToLabel(
+  ds: Dataset,
   root: string,
   item: DatasetItem,
   label: string,
 ): Promise<void> {
-  const rel = join(
-    splitPrefix(item.local_path),
-    label,
-    `${label}_${item.item_id}${suffix(item.local_path)}`,
-  );
+  const prefix = splitPrefix(item.local_path);
+  const dir = join(prefix, classFolder(ds, label, prefix));
+  const ext = suffix(item.local_path);
+  const name = basename(item.local_path);
+  const sortyNamed = name === `${item.label}_${item.item_id}${ext}`;
+  const rel =
+    !sortyNamed && !(await exists(join(root, dir, name)))
+      ? join(dir, name)
+      : join(dir, `${label}_${item.item_id}${ext}`);
   await move(root, item.local_path, rel);
   item.label = label;
   item.local_path = rel;
@@ -288,7 +319,7 @@ export async function setLabel(
   const item = findItem(ds, id);
   const label = slugify(newClass.trim());
   if (label !== item.label) {
-    await moveItemToLabel(root, item, label);
+    await moveItemToLabel(ds, root, item, label);
     if (!ds.subjects.includes(label)) ds.subjects.push(label);
   }
   touch(ds);
@@ -306,7 +337,7 @@ export async function moveToClass(
   let moved = 0;
   for (const item of ds.items) {
     if (!wanted.has(item.item_id)) continue;
-    if (label !== item.label) await moveItemToLabel(root, item, label);
+    if (label !== item.label) await moveItemToLabel(ds, root, item, label);
     moved += 1;
   }
   if (moved) touch(ds);

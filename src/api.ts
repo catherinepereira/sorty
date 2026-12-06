@@ -36,6 +36,7 @@ import {
   saveBlob,
 } from "./local/exporter";
 import { slugify } from "./local/ids";
+import { folderSupport } from "./local/folders";
 import * as history from "./local/history";
 import { prettyClass } from "./classname";
 import { statusLabel } from "./status";
@@ -211,6 +212,13 @@ export const api = {
     void navigator.storage.persist?.();
     return { name: await importZip(file) };
   },
+  folderSupport,
+  /** Open a picked folder as a dataset, see local/folders.ts */
+  openFolder: async (handle: FileSystemDirectoryHandle) => ({
+    name: await workspace.openFolder(handle),
+  }),
+  folderAccess: (name: string) => workspace.folderAccess(name),
+  requestFolderAccess: (name: string) => workspace.requestFolderAccess(name),
   getDataset: async (name: string): Promise<DatasetDetail> => {
     const { ds, root } = await load(name);
     const live = ds.items.filter((i) => !isBinned(i));
@@ -223,6 +231,7 @@ export const api = {
       sources: ds.sources,
       stats,
       locks: { splits: ds.lock_splits, review: ds.lock_review },
+      folder: (await workspace.folderAccess(name))?.folder ?? null,
       items: await Promise.all(live.map((i) => itemView(i, root))),
     };
   },

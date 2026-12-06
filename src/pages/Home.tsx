@@ -45,7 +45,10 @@ export function Home() {
     }
   };
 
-  const runImport = async (fn: () => Promise<{ name: string }>) => {
+  const runImport = async (
+    fn: () => Promise<{ name: string }>,
+    failure = "Could not import that zip",
+  ) => {
     setImporting(true);
     setError("");
     try {
@@ -54,15 +57,42 @@ export function Home() {
     } catch (e) {
       console.error(e);
       setError(
-        e instanceof ApiError || e instanceof Error
-          ? e.message
-          : "Could not import that zip",
+        e instanceof ApiError || e instanceof Error ? e.message : failure,
       );
     } finally {
       setImporting(false);
     }
   };
   const importZip = (file: File) => runImport(() => api.importZip(file));
+
+  const openFolder = async () => {
+    let handle: FileSystemDirectoryHandle;
+    try {
+      handle = await window.showDirectoryPicker!({
+        id: "sorty",
+        mode: "readwrite",
+      });
+    } catch {
+      return; // the picker was closed
+    }
+    runImport(() => api.openFolder(handle), "Could not open that folder");
+  };
+
+  const folderButton = api.folderSupport() && (
+    <button
+      className={btn}
+      onClick={openFolder}
+      disabled={importing}
+      title="Use a folder on this computer as a dataset, with one subfolder per class. Sorty reads and writes it in place"
+    >
+      Open folder…
+    </button>
+  );
+
+  const openRow = async (d: DatasetSummary) => {
+    if (d.needs_access && !(await api.requestFolderAccess(d.name))) return;
+    nav(`/d/${d.name}`);
+  };
 
   const importButton = (
     <label
@@ -83,13 +113,21 @@ export function Home() {
     </label>
   );
 
-  const remove = async (name: string) => {
-    const ok = await ask({
-      title: "Delete dataset",
-      message: `Delete "${name}" and all its images? This can't be undone.`,
-      confirmLabel: "Delete dataset",
-      danger: true,
-    });
+  const remove = async ({ name, folder }: DatasetSummary) => {
+    const ok = await ask(
+      folder
+        ? {
+            title: "Remove dataset",
+            message: `Remove "${name}" from Sorty? The folder ${folder} and its images stay on your computer.`,
+            confirmLabel: "Remove",
+          }
+        : {
+            title: "Delete dataset",
+            message: `Delete "${name}" and all its images? This can't be undone.`,
+            confirmLabel: "Delete dataset",
+            danger: true,
+          },
+    );
     if (!ok) return;
     await api.deleteDataset(name);
     refresh();
@@ -98,10 +136,7 @@ export function Home() {
   return (
     <>
       <PinnedTop>
-        <AppBar
-          crumbs={<span className="font-semibold">Datasets</span>}
-          meta={datasets && `${datasets.length} in this browser`}
-        />
+        <AppBar />
         <div className="mx-auto max-w-[1600px] px-6 pt-5 pb-3.5">
           <Toolbar>
             <ToolGroup label="Datasets">
@@ -112,8 +147,13 @@ export function Home() {
                 Create new dataset
               </button>
               {importButton}
+              {folderButton}
               <button className={btn} onClick={syncAll} disabled={syncing}>
-                {syncing ? "Syncing" : "Sync with browser storage"}
+                {syncing
+                  ? "Syncing"
+                  : datasets?.some((d) => d.folder)
+                    ? "Sync with browser storage and folders"
+                    : "Sync with browser storage"}
               </button>
             </ToolGroup>
           </Toolbar>
@@ -131,7 +171,11 @@ export function Home() {
         ) : datasets.length === 0 ? (
           <div className="border-border bg-card flex flex-col items-center gap-3 rounded-lg border px-6 py-16 text-center">
             <p className="text-muted">
-              No datasets yet. Datasets are stored in this browser.
+              No datasets yet. Datasets are stored in this browser
+              {api.folderSupport()
+                ? ", or opened from a folder on your computer"
+                : ""}
+              .
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <button
@@ -142,6 +186,7 @@ export function Home() {
                 Load the PNW birds demo
               </button>
               {importButton}
+              {folderButton}
               <button
                 className={btnPrimary}
                 onClick={() => setDialogOpen(true)}
@@ -182,7 +227,7 @@ export function Home() {
                 {(datasets ?? []).map((d) => (
                   <tr
                     key={d.name}
-                    onClick={() => nav(`/d/${d.name}`)}
+                    onClick={() => openRow(d)}
                     className="border-subtle hover:bg-subtle cursor-pointer border-t"
                   >
                     <td className="py-2 pl-3">
@@ -206,6 +251,13 @@ export function Home() {
                       >
                         {d.name}
                       </Link>
+                      {d.folder && (
+                        <div className="text-muted text-xs">
+                          {d.needs_access
+                            ? `Folder ${d.folder}, click to allow access again`
+                            : `Folder ${d.folder}`}
+                        </div>
+                      )}
                     </td>
                     <td className={`${TD} text-right font-mono`}>{d.total}</td>
                     <td className={`${TD} text-right font-mono`}>
@@ -221,9 +273,11 @@ export function Home() {
                           className="border-bad-line bg-card text-bad hover:bg-bad/10 flex h-8 w-8 items-center justify-center rounded-md border"
                           onClick={(e) => {
                             e.stopPropagation();
-                            remove(d.name);
+                            remove(d);
                           }}
-                          title="Delete dataset"
+                          title={
+                            d.folder ? "Remove from Sorty" : "Delete dataset"
+                          }
                           aria-label={`Delete ${d.name}`}
                         >
                           <TrashIcon className="h-4 w-4" />

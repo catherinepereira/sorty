@@ -10,13 +10,12 @@ import { makeId, slugify } from "./ids";
 import { IMAGE_EXTS, MAX_IMAGE_BYTES, decode } from "./images";
 import { yieldToUi, type Progress } from "./jobs";
 import { refreshManifest } from "./summary";
-import { createDataset } from "./workspace";
+import { createDataset, freeName } from "./workspace";
 import {
   MANIFEST_DIR,
   SPLIT_DIRS,
   addItems,
   datasetRoot,
-  hasManifest,
   isBinned,
   loadDataset,
   newItem,
@@ -150,14 +149,6 @@ function datasetPaths(names: string[]): Map<string, string> {
       return [n, parts.join("/")];
     }),
   );
-}
-
-async function freeName(base: string): Promise<string> {
-  const slug = slugify(base);
-  for (let n = 1; ; n++) {
-    const candidate = n === 1 ? slug : `${slug}-${n}`;
-    if (!(await hasManifest(datasetRoot(candidate)))) return candidate;
-  }
 }
 
 /** Unpack a zip into a new dataset named after the file, returning its name */
