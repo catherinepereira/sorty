@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, ModalActions } from "./Modal";
+import { field } from "../ui";
 
 /**
  * Organize the dataset into train/test(/valid) split folders with a seeded per-class
@@ -106,7 +107,7 @@ function NumberField({
         type="number"
         min={min}
         max={max}
-        className="border-border w-24 rounded-lg border px-2 py-1"
+        className={`${field} w-24`}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />

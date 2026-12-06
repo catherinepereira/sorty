@@ -7,6 +7,7 @@ import { GenerateClassesDialog } from "./GenerateClassesDialog";
 import { Select } from "./Select";
 import { prettyClass } from "../classname";
 import { humanBytes } from "../format";
+import { btnPrimary } from "../ui";
 
 /**
  * Inline dataset summary: headline counts, per-class and per-source breakdowns, size
@@ -152,7 +153,7 @@ function ClassManager({
     const pretty = prettyClass(name);
     const ok = await ask({
       title: `Delete "${pretty}"`,
-      message: `Delete all ${count} image${count === 1 ? "" : "s"} in "${pretty}" and remove the class? This can't be undone.`,
+      message: `Delete all ${count} image${count === 1 ? "" : "s"} in "${pretty}" and remove the class? Undo on the History page brings them back.`,
       confirmLabel: "Delete class",
       danger: true,
     });
@@ -298,7 +299,7 @@ function ClassManager({
           <button
             onClick={addClass}
             disabled={busy || !newClass.trim()}
-            className="bg-primary rounded-lg px-3 py-1 font-medium text-white disabled:opacity-40"
+            className={btnPrimary}
           >
             Add
           </button>
@@ -344,7 +345,7 @@ function ClassManager({
               merging.size < 1 ||
               (merging.size === 1 && merging.has(target))
             }
-            className="bg-primary rounded-lg px-3 py-1.5 font-medium text-white disabled:opacity-40"
+            className={btnPrimary}
           >
             Merge
           </button>

@@ -99,9 +99,7 @@ export function ImageTable({
                     />
                   </button>
                 </td>
-                <td className={`${TD} font-mono text-[13px]`}>
-                  {item.id.slice(0, 6)}
-                </td>
+                <td className={`${TD} font-mono text-[13px]`}>{item.id}</td>
                 <td className={TD}>
                   <select
                     value={item.label}

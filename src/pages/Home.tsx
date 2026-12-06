@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import type { DatasetSummary } from "../types";
-import { AppBar } from "../components/AppBar";
+import { AppBar, ToolGroup, Toolbar } from "../components/AppBar";
+import { PinnedTop } from "../components/PinnedTop";
+import { TrashIcon } from "../components/icons";
 import { NewDatasetDialog } from "../components/NewDatasetDialog";
 import { useConfirm } from "../hooks/useConfirm";
-import { btn, btnDanger, btnPrimary } from "../ui";
+import { btn, btnPrimary } from "../ui";
 
 const TH = "px-3 py-2.5 font-medium";
 const TD = "px-3 py-2";
@@ -67,7 +69,7 @@ export function Home() {
       className={`${btn} cursor-pointer ${importing ? "pointer-events-none opacity-50" : ""}`}
       title="A Sorty export, or a zip with one folder per class"
     >
-      {importing ? "Importing" : "Import zip…"}
+      {importing ? "Importing" : "Import zip file"}
       <input
         type="file"
         accept=".zip,application/zip"
@@ -95,25 +97,32 @@ export function Home() {
 
   return (
     <>
-      <AppBar
-        crumbs={<span className="font-semibold">Datasets</span>}
-        meta={datasets && `${datasets.length} in this browser`}
-        actions={
-          <>
-            <button className={btn} onClick={syncAll} disabled={syncing}>
-              {syncing ? "Syncing" : "Sync"}
-            </button>
-            {importButton}
-            <button className={btnPrimary} onClick={() => setDialogOpen(true)}>
-              New dataset…
-            </button>
-          </>
-        }
-      />
+      <PinnedTop>
+        <AppBar
+          crumbs={<span className="font-semibold">Datasets</span>}
+          meta={datasets && `${datasets.length} in this browser`}
+        />
+        <div className="mx-auto max-w-[1600px] px-6 pt-5 pb-3.5">
+          <Toolbar>
+            <ToolGroup label="Datasets">
+              <button
+                className={btnPrimary}
+                onClick={() => setDialogOpen(true)}
+              >
+                Create new dataset
+              </button>
+              {importButton}
+              <button className={btn} onClick={syncAll} disabled={syncing}>
+                {syncing ? "Syncing" : "Sync with browser storage"}
+              </button>
+            </ToolGroup>
+          </Toolbar>
+        </div>
+      </PinnedTop>
 
-      <main className="mx-auto max-w-[1600px] px-6 py-5">
+      <main className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 pb-5">
         {error && (
-          <p className="border-bad-line bg-bad/10 text-bad mb-3 rounded-lg border px-3 py-2">
+          <p className="border-bad-line bg-bad/10 text-bad rounded-lg border px-3 py-2">
             {error}
           </p>
         )}
@@ -137,7 +146,7 @@ export function Home() {
                 className={btnPrimary}
                 onClick={() => setDialogOpen(true)}
               >
-                New dataset…
+                Create new dataset
               </button>
             </div>
           </div>
@@ -171,7 +180,11 @@ export function Home() {
               </thead>
               <tbody>
                 {(datasets ?? []).map((d) => (
-                  <tr key={d.name} className="border-subtle border-t">
+                  <tr
+                    key={d.name}
+                    onClick={() => nav(`/d/${d.name}`)}
+                    className="border-subtle hover:bg-subtle cursor-pointer border-t"
+                  >
                     <td className="py-2 pl-3">
                       <Link to={`/d/${d.name}`} aria-label={`Open ${d.name}`}>
                         {d.thumbnail ? (
@@ -205,16 +218,15 @@ export function Home() {
                     <td className={`${TD} text-right`}>
                       <div className="flex justify-end gap-2">
                         <button
-                          className={btn}
-                          onClick={() => nav(`/d/${d.name}`)}
+                          className="border-bad-line bg-card text-bad hover:bg-bad/10 flex h-8 w-8 items-center justify-center rounded-md border"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            remove(d.name);
+                          }}
+                          title="Delete dataset"
+                          aria-label={`Delete ${d.name}`}
                         >
-                          Open
-                        </button>
-                        <button
-                          className={btnDanger}
-                          onClick={() => remove(d.name)}
-                        >
-                          Delete
+                          <TrashIcon className="h-4 w-4" />
                         </button>
                       </div>
                     </td>

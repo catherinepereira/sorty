@@ -71,7 +71,7 @@ export function AddImagesDialog({
 
   return (
     <Modal open onClose={onClose}>
-      <h2 className="text-lg font-semibold">Add images</h2>
+      <h2 className="text-lg font-semibold">Upload images</h2>
       <p className="text-muted mt-1 text-sm">
         Add your own photos. Pick a folder whose subfolders are classes, or
         files to put in one class.
@@ -168,7 +168,7 @@ export function AddImagesDialog({
       )}
 
       <ModalActions
-        actionLabel="Add images"
+        actionLabel="Upload images"
         disabled={!ready}
         onCancel={onClose}
         onAction={() => onStart(images, resolved)}

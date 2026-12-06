@@ -99,7 +99,10 @@ export async function addUploads(
         current.subjects.push(item.label);
     }
     addItems(current, fresh);
-    await saveDataset(current, root);
+    await saveDataset(current, root, {
+      action: `Uploaded ${fresh.length} image${fresh.length === 1 ? "" : "s"}`,
+      createdFiles: true,
+    });
   });
   return { added: fresh.length, skipped, failed };
 }

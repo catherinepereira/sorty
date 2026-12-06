@@ -36,6 +36,9 @@ import {
   saveBlob,
 } from "./local/exporter";
 import { slugify } from "./local/ids";
+import * as history from "./local/history";
+import { prettyClass } from "./classname";
+import { statusLabel } from "./status";
 import {
   datasetRoot,
   filesOnDisk,
@@ -81,18 +84,34 @@ async function load(name: string): Promise<{ ds: Dataset; root: string }> {
   return { ds: await loadDataset(root), root };
 }
 
-/** Load, change, and save a dataset under its lock */
+/**
+ * Load, change, and save a dataset under its lock. describe names the change in the
+ * dataset's history, from the change's result when it depends on it.
+ * It comes after fn so TypeScript infers the result type from fn
+ */
 function edit<T>(
   name: string,
   fn: (ds: Dataset, root: string) => Promise<T> | T,
+  describe: string | ((result: T) => string),
+  opts: { createdFiles?: boolean } = {},
 ): Promise<T> {
   return withDataset(name, async () => {
     const { ds, root } = await load(name);
-    const result = await fn(ds, root);
-    await saveDataset(ds, root);
-    return result;
+    try {
+      const result = await fn(ds, root);
+      const action = typeof describe === "string" ? describe : describe(result);
+      await saveDataset(ds, root, { action, createdFiles: opts.createdFiles });
+      return result;
+    } catch (e) {
+      await history.discardPending(root);
+      throw e;
+    }
   });
 }
+
+const images = (count: number) => `${count} image${count === 1 ? "" : "s"}`;
+const className = (name: string) => prettyClass(slugify(name));
+const statusText = (status: Status) => statusLabel(status).toLowerCase();
 
 async function itemView(item: DatasetItem, root: string): Promise<Item> {
   const binned = isBinned(item);
@@ -222,35 +241,57 @@ export const api = {
     const { ds, root } = await load(name);
     return summarize(ds, root);
   },
-  deleteClass: (name: string, className: string) =>
-    edit(name, async (ds, root) => ({
-      removed: await classes.deleteClass(ds, root, className),
-    })),
+  deleteClass: (name: string, cls: string) =>
+    edit(
+      name,
+      async (ds, root) => ({
+        removed: await classes.deleteClass(ds, root, cls),
+      }),
+      (r) => `Deleted class ${className(cls)} and its ${images(r.removed)}`,
+    ),
   renameClass: (name: string, oldName: string, newName: string) =>
-    edit(name, async (ds, root) => ({
-      moved: await classes.renameClass(ds, root, oldName, newName),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        moved: await classes.renameClass(ds, root, oldName, newName),
+      }),
+      `Renamed class ${className(oldName)} to ${className(newName)}`,
+    ),
   mergeClasses: (name: string, sources: string[], target: string) =>
-    edit(name, async (ds, root) => ({
-      moved: await classes.mergeClasses(ds, root, sources, target),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        moved: await classes.mergeClasses(ds, root, sources, target),
+      }),
+      (r) =>
+        `Merged ${sources.map(className).join(", ")} into ${className(target)}, ${images(r.moved)} moved`,
+    ),
   getItem: async (name: string, id: string): Promise<ItemDetail> => {
     const { ds, root } = await load(name);
     return itemDetail(annotate.findItem(ds, id), root);
   },
 
   setLabel: async (name: string, id: string, subject: string) => {
-    const { item, root } = await edit(name, async (ds, root) => {
-      await annotate.setLabel(ds, root, id, subject);
-      return { item: annotate.findItem(ds, id), root };
-    });
+    const { item, root } = await edit(
+      name,
+      async (ds, root) => {
+        await annotate.setLabel(ds, root, id, subject);
+        return { item: annotate.findItem(ds, id), root };
+      },
+      `Moved ${id} to ${className(subject)}`,
+    );
     return { item: await itemView(item, root) };
   },
   duplicateItem: async (name: string, id: string) => {
-    const { copy, root } = await edit(name, async (ds, root) => ({
-      copy: await annotate.duplicateItem(ds, root, id),
-      root,
-    }));
+    const { copy, root } = await edit(
+      name,
+      async (ds, root) => ({
+        copy: await annotate.duplicateItem(ds, root, id),
+        root,
+      }),
+      (r) => `Duplicated ${id} as ${r.copy.item_id}`,
+      { createdFiles: true },
+    );
     return { item: await itemView(copy, root) };
   },
   cropItem: async (
@@ -258,25 +299,33 @@ export const api = {
     id: string,
     box: { left: number; top: number; width: number; height: number },
   ) => {
-    const { item, root } = await edit(name, async (ds, root) => {
-      await annotate.cropItem(
-        ds,
-        root,
-        id,
-        box.left,
-        box.top,
-        box.width,
-        box.height,
-      );
-      return { item: annotate.findItem(ds, id), root };
-    });
+    const { item, root } = await edit(
+      name,
+      async (ds, root) => {
+        await annotate.cropItem(
+          ds,
+          root,
+          id,
+          box.left,
+          box.top,
+          box.width,
+          box.height,
+        );
+        return { item: annotate.findItem(ds, id), root };
+      },
+      `Cropped ${id}`,
+    );
     return { item: await itemDetail(item, root) };
   },
   flipItem: async (name: string, id: string, axis: "x" | "y") => {
-    const { item, root } = await edit(name, async (ds, root) => {
-      await annotate.flipItem(ds, root, id, axis);
-      return { item: annotate.findItem(ds, id), root };
-    });
+    const { item, root } = await edit(
+      name,
+      async (ds, root) => {
+        await annotate.flipItem(ds, root, id, axis);
+        return { item: annotate.findItem(ds, id), root };
+      },
+      axis === "y" ? `Mirrored ${id} left-right` : `Flipped ${id} top-bottom`,
+    );
     return { item: await itemDetail(item, root) };
   },
   setBoxes: async (
@@ -286,46 +335,81 @@ export const api = {
     width: number,
     height: number,
   ) => {
-    const { item, root } = await edit(name, (ds, root) => {
-      annotate.setBoxes(ds, id, boxes, width, height);
-      return { item: annotate.findItem(ds, id), root };
-    });
+    const { item, root } = await edit(
+      name,
+      (ds, root) => {
+        annotate.setBoxes(ds, id, boxes, width, height);
+        return { item: annotate.findItem(ds, id), root };
+      },
+      `Edited boxes on ${id}`,
+    );
     return { item: await itemView(item, root) };
   },
   flipItems: (name: string, ids: string[], axis: "x" | "y") =>
-    edit(name, async (ds, root) => ({
-      flipped: await annotate.flipItems(ds, root, ids, axis),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        flipped: await annotate.flipItems(ds, root, ids, axis),
+      }),
+      (r) =>
+        axis === "y"
+          ? `Mirrored ${images(r.flipped)} left-right`
+          : `Flipped ${images(r.flipped)} top-bottom`,
+    ),
   setStatus: async (name: string, id: string, status: Status) => {
-    const { item, root } = await edit(name, (ds, root) => {
-      checkReviewLock(ds);
-      annotate.setStatus(ds, id, status);
-      return { item: annotate.findItem(ds, id), root };
-    });
+    const { item, root } = await edit(
+      name,
+      (ds, root) => {
+        checkReviewLock(ds);
+        annotate.setStatus(ds, id, status);
+        return { item: annotate.findItem(ds, id), root };
+      },
+      `Marked ${id} ${statusText(status)}`,
+    );
     return { item: await itemView(item, root) };
   },
   moveToClass: (name: string, ids: string[], subject: string) =>
-    edit(name, async (ds, root) => ({
-      moved: await annotate.moveToClass(ds, root, ids, subject),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        moved: await annotate.moveToClass(ds, root, ids, subject),
+      }),
+      (r) => `Moved ${images(r.moved)} to ${className(subject)}`,
+    ),
   setStatusMany: (name: string, ids: string[], status: Status) =>
-    edit(name, (ds) => {
-      checkReviewLock(ds);
-      return { changed: annotate.setStatusMany(ds, ids, status) };
-    }),
+    edit(
+      name,
+      (ds) => {
+        checkReviewLock(ds);
+        return { changed: annotate.setStatusMany(ds, ids, status) };
+      },
+      (r) => `Marked ${images(r.changed)} ${statusText(status)}`,
+    ),
 
   del: (name: string, ids: string[]) =>
-    edit(name, async (ds, root) => ({
-      binned: await recyclebin.deleteToBin(ds, root, ids),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        binned: await recyclebin.deleteToBin(ds, root, ids),
+      }),
+      (r) => `Deleted ${images(r.binned)}`,
+    ),
   restore: (name: string, ids: string[]) =>
-    edit(name, async (ds, root) => ({
-      restored: await recyclebin.restore(ds, root, ids),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        restored: await recyclebin.restore(ds, root, ids),
+      }),
+      (r) => `Restored ${images(r.restored)} from the recycle bin`,
+    ),
   emptyBin: (name: string) =>
-    edit(name, async (ds, root) => ({
-      removed: await recyclebin.emptyBin(ds, root),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        removed: await recyclebin.emptyBin(ds, root),
+      }),
+      (r) => `Emptied the recycle bin, ${images(r.removed)}`,
+    ),
 
   generate: async (
     name: string,
@@ -412,71 +496,119 @@ export const api = {
     name: string,
     body: { test_percent: number; valid_percent: number; seed: number },
   ) =>
-    edit(name, async (ds, root) => {
-      checkSplitLock(ds);
-      if (!(body.test_percent >= 1 && body.test_percent <= 90)) {
-        throw badRequest("Test share must be between 1 and 90 percent.");
-      }
-      if (
-        !(body.valid_percent >= 0 && body.valid_percent <= 50) ||
-        body.test_percent + body.valid_percent > 90
-      ) {
-        throw badRequest(
-          "Valid share must be 0 to 50 percent, and leave room for train.",
+    edit(
+      name,
+      async (ds, root) => {
+        checkSplitLock(ds);
+        if (!(body.test_percent >= 1 && body.test_percent <= 90)) {
+          throw badRequest("Test share must be between 1 and 90 percent.");
+        }
+        if (
+          !(body.valid_percent >= 0 && body.valid_percent <= 50) ||
+          body.test_percent + body.valid_percent > 90
+        ) {
+          throw badRequest(
+            "Valid share must be 0 to 50 percent, and leave room for train.",
+          );
+        }
+        const files = await filesOnDisk(root);
+        const live = ds.items.filter(
+          (i) => !isBinned(i) && files.has(i.local_path),
         );
-      }
-      const files = await filesOnDisk(root);
-      const live = ds.items.filter(
-        (i) => !isBinned(i) && files.has(i.local_path),
-      );
-      const assigned = assignSplits(
-        live,
-        body.test_percent,
-        body.valid_percent,
-        body.seed,
-      );
-      const counts = { train: 0, test: 0, valid: 0 };
-      for (const split of ["train", "test", "valid"] as const) {
-        const ids = [...assigned]
-          .filter(([, s]) => s === split)
-          .map(([id]) => id);
-        await annotate.moveItemsToSplit(ds, root, ids, split);
-        counts[split] = ids.length;
-      }
-      return counts;
-    }),
+        const assigned = assignSplits(
+          live,
+          body.test_percent,
+          body.valid_percent,
+          body.seed,
+        );
+        const counts = { train: 0, test: 0, valid: 0 };
+        for (const split of ["train", "test", "valid"] as const) {
+          const ids = [...assigned]
+            .filter(([, s]) => s === split)
+            .map(([id]) => id);
+          await annotate.moveItemsToSplit(ds, root, ids, split);
+          counts[split] = ids.length;
+        }
+        return counts;
+      },
+      (r) =>
+        `Created splits: ${r.train} train, ${r.test} test, ${r.valid} valid`,
+    ),
   moveSplit: (name: string, ids: string[], split: string) =>
-    edit(name, async (ds, root) => {
-      checkSplitLock(ds);
-      return {
-        moved: await annotate.moveItemsToSplit(
-          ds,
-          root,
-          ids,
-          split === "none" ? null : split,
-        ),
-      };
-    }),
+    edit(
+      name,
+      async (ds, root) => {
+        checkSplitLock(ds);
+        return {
+          moved: await annotate.moveItemsToSplit(
+            ds,
+            root,
+            ids,
+            split === "none" ? null : split,
+          ),
+        };
+      },
+      (r) =>
+        `Moved ${images(r.moved)} ${split === "none" ? "out of their split" : `to ${split}`}`,
+    ),
   setLocks: (name: string, locks: { splits?: boolean; review?: boolean }) =>
-    edit(name, (ds) => {
-      if (locks.splits !== undefined) ds.lock_splits = locks.splits;
-      if (locks.review !== undefined) ds.lock_review = locks.review;
-      touch(ds);
-      return { splits: ds.lock_splits, review: ds.lock_review };
-    }),
+    edit(
+      name,
+      (ds) => {
+        if (locks.splits !== undefined) ds.lock_splits = locks.splits;
+        if (locks.review !== undefined) ds.lock_review = locks.review;
+        touch(ds);
+        return { splits: ds.lock_splits, review: ds.lock_review };
+      },
+      [
+        locks.splits === undefined
+          ? ""
+          : `${locks.splits ? "Locked" : "Unlocked"} splits`,
+        locks.review === undefined
+          ? ""
+          : `${locks.review ? "Locked" : "Unlocked"} review`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    ),
 
   setSubjects: (name: string, subjects: string[]) =>
-    edit(name, (ds) => {
-      ds.subjects = [...new Set(subjects.map(slugify))];
-      touch(ds);
-      return { subjects: ds.subjects };
-    }),
+    edit(
+      name,
+      (ds) => {
+        ds.subjects = [...new Set(subjects.map(slugify))];
+        touch(ds);
+        return { subjects: ds.subjects };
+      },
+      "Edited the class list",
+    ),
   deleteSource: (name: string, source: string) =>
-    edit(name, async (ds, root) => ({
-      binned: await recyclebin.deleteBySource(ds, root, source),
-    })),
+    edit(
+      name,
+      async (ds, root) => ({
+        binned: await recyclebin.deleteBySource(ds, root, source),
+      }),
+      (r) => `Deleted ${images(r.binned)} from ${source}`,
+    ),
   refresh: (name: string) =>
-    edit(name, (ds, root) => refreshManifest(ds, root)),
+    edit(
+      name,
+      (ds, root) => refreshManifest(ds, root),
+      (r) => `Synced with storage, ${r.added} added, ${r.pruned} removed`,
+    ),
+
+  history: async (name: string) => {
+    const { root } = await load(name);
+    return history.listHistory(root);
+  },
+  undo: (name: string) =>
+    withDataset(name, async () => {
+      const { ds, root } = await load(name);
+      const undone = await history.undoLatest(root, ds);
+      if (!undone) throw badRequest("Nothing to undo.");
+      await saveDataset(undone.ds, root);
+      return { undone: undone.action };
+    }),
 
   exportDataset: async (
     name: string,

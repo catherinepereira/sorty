@@ -20,6 +20,7 @@ import {
   FlipVIcon,
   TrashIcon,
 } from "./icons";
+import { btnPrimary, iconBtn } from "../ui";
 
 type FileDetails = {
   width: number | null;
@@ -334,7 +335,7 @@ export function AnnotateDialog({
       {onPrev && (
         <button
           onClick={onPrev}
-          className="bg-card border-border text-muted hover:text-primary absolute top-1/2 -left-16 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border shadow-lg"
+          className="bg-card border-border text-muted hover:text-primary absolute top-1/2 -left-16 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg border shadow-lg"
           title="Previous image"
           aria-label="Previous image"
         >
@@ -344,7 +345,7 @@ export function AnnotateDialog({
       {onNext && (
         <button
           onClick={onNext}
-          className="bg-card border-border text-muted hover:text-primary absolute top-1/2 -right-16 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border shadow-lg"
+          className="bg-card border-border text-muted hover:text-primary absolute top-1/2 -right-16 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg border shadow-lg"
           title="Next image"
           aria-label="Next image"
         >
@@ -364,11 +365,12 @@ export function AnnotateDialog({
               }
               setCropping(true);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-full ${
+            aria-pressed={cropping}
+            className={
               cropping
-                ? "bg-primary text-white"
-                : "border-border text-muted hover:text-primary border"
-            }`}
+                ? "border-primary bg-primary flex h-8 w-8 items-center justify-center rounded-md border text-white"
+                : iconBtn
+            }
             title="Crop image"
             aria-label="Crop image"
           >
@@ -384,11 +386,12 @@ export function AnnotateDialog({
               setBoxLabel(current.label);
               setBoxing(true);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-full ${
+            aria-pressed={boxing}
+            className={
               boxing
-                ? "bg-primary text-white"
-                : "border-border text-muted hover:text-primary border"
-            }`}
+                ? "border-primary bg-primary flex h-8 w-8 items-center justify-center rounded-md border text-white"
+                : iconBtn
+            }
             title="Draw detection boxes"
             aria-label="Draw detection boxes"
           >
@@ -397,7 +400,7 @@ export function AnnotateDialog({
           <button
             onClick={() => applyFlip("y")}
             disabled={flipBusy}
-            className="border-border text-muted hover:text-primary flex h-8 w-8 items-center justify-center rounded-full border disabled:opacity-40"
+            className={iconBtn}
             title="Mirror left-right (y-axis)"
             aria-label="Mirror left-right"
           >
@@ -406,7 +409,7 @@ export function AnnotateDialog({
           <button
             onClick={() => applyFlip("x")}
             disabled={flipBusy}
-            className="border-border text-muted hover:text-primary flex h-8 w-8 items-center justify-center rounded-full border disabled:opacity-40"
+            className={iconBtn}
             title="Flip top-bottom (x-axis)"
             aria-label="Flip top-bottom"
           >
@@ -414,7 +417,7 @@ export function AnnotateDialog({
           </button>
           <button
             onClick={() => onDuplicate(current.id)}
-            className="border-border text-muted hover:text-primary flex h-8 w-8 items-center justify-center rounded-full border"
+            className={iconBtn}
             title="Duplicate image (new copy with its own id)"
             aria-label="Duplicate image"
           >
@@ -422,15 +425,15 @@ export function AnnotateDialog({
           </button>
           <button
             onClick={() => onDelete(current.id)}
-            className="bg-bad/90 flex h-8 w-8 items-center justify-center rounded-full text-white hover:brightness-95"
-            title="Delete to bin"
-            aria-label="Delete to bin"
+            className="border-bad-line bg-card text-bad hover:bg-bad/10 flex h-8 w-8 items-center justify-center rounded-md border"
+            title="Delete"
+            aria-label="Delete"
           >
             <TrashIcon className="h-4 w-4" />
           </button>
           <button
             onClick={onClose}
-            className="border-border text-muted hover:bg-bg flex h-8 w-8 items-center justify-center rounded-full border"
+            className={iconBtn}
             title="Close"
             aria-label="Close"
           >
@@ -579,7 +582,7 @@ export function AnnotateDialog({
             <button
               onClick={applyCrop}
               disabled={cropBusy || !sel || sel.w < 2 || sel.h < 2}
-              className="bg-primary rounded-lg px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className={btnPrimary}
             >
               {cropBusy ? "Cropping" : "Apply crop"}
             </button>
@@ -618,7 +621,7 @@ export function AnnotateDialog({
               <button
                 onClick={saveBoxes}
                 disabled={boxBusy}
-                className="bg-primary rounded-lg px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+                className={btnPrimary}
               >
                 {boxBusy ? "Saving" : "Save boxes"}
               </button>

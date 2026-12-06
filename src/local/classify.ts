@@ -224,6 +224,7 @@ export type Prediction = { label: string; score: number };
 export function savePredictions(
   name: string,
   predicted: Map<string, Prediction>,
+  action: string,
 ): Promise<{ predicted: number; mismatched: number }> {
   const root = datasetRoot(name);
   return withDataset(name, async () => {
@@ -234,7 +235,7 @@ export function savePredictions(
       item.predicted_score = pred ? round(pred.score, 4) : null;
     }
     touch(current);
-    await saveDataset(current, root);
+    await saveDataset(current, root, { action });
     const mismatched = current.items.filter(
       (i) => i.predicted_label !== null && i.predicted_label !== i.label,
     ).length;
@@ -402,7 +403,11 @@ export async function crossval(
     }
     p.advance(`Fold ${f + 1}/${folds}`);
   }
-  return savePredictions(name, predicted);
+  return savePredictions(
+    name,
+    predicted,
+    `Cross-validated, ${folds} folds, predictions saved`,
+  );
 }
 
 export async function modelInfo(root: string) {

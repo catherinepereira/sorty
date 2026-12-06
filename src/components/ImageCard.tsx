@@ -67,8 +67,8 @@ export const ImageCard = memo(function ImageCard({
           }}
           onMouseDown={stop}
           className="bg-card/90 text-bad absolute top-2 right-2 z-[1] flex h-7 w-7 items-center justify-center rounded-md opacity-0 transition group-hover:opacity-100 focus:opacity-100"
-          aria-label={`Delete ${item.id} to bin`}
-          title="Delete to bin"
+          aria-label={`Delete ${item.id}`}
+          title="Delete"
         >
           <TrashIcon className="h-3.5 w-3.5" />
         </button>
@@ -114,7 +114,7 @@ export const ImageCard = memo(function ImageCard({
             className="text-muted flex-1 truncate font-mono text-xs"
             title={item.filename}
           >
-            {item.id.slice(0, 6)}
+            {item.id}
           </span>
           <StatusChip status={item.status} />
         </div>
@@ -150,7 +150,7 @@ export function ModelLine({
   if (item.predicted === item.label)
     return (
       <span className="text-muted flex items-center gap-1.5 text-xs">
-        <span className="flex-1">Model agrees</span>
+        <span className="flex-1">Model agreement</span>
         <span className="font-mono">{scoreText(score)}</span>
       </span>
     );

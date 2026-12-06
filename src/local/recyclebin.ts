@@ -7,6 +7,7 @@
 
 import { join, moveFile, remove } from "./fs";
 import { forget } from "./media";
+import { backup } from "./history";
 import {
   MANIFEST_DIR,
   isBinned,
@@ -78,6 +79,7 @@ export async function emptyBin(ds: Dataset, root: string): Promise<number> {
   const binned = listBin(ds);
   for (const item of binned) {
     forget(binPath(root, item));
+    await backup(root, binPath(root, item));
     await remove(binPath(root, item));
   }
   const ids = new Set(binned.map((i) => i.item_id));

@@ -38,5 +38,5 @@ export async function checkLabels(
     const { index, score } = argmax(softmax(logits));
     predicted.set(id, { label: labels[index], score });
   }
-  return savePredictions(name, predicted);
+  return savePredictions(name, predicted, "Checked labels, predictions saved");
 }

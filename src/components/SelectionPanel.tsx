@@ -82,7 +82,7 @@ export function SelectionPanel({
   };
 
   return (
-    <div className="bg-primary-soft text-text sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
+    <div className="bg-primary-soft text-text sticky top-[calc(var(--pinned-header,0px)+0.5rem)] z-10 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
       <span className="text-primary font-semibold">{count} selected</span>
       <button className="text-primary hover:underline" onClick={onSelectAll}>
         Select all shown

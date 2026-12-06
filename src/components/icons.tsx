@@ -33,24 +33,23 @@ export function SparklesIcon(p: IconProps) {
   );
 }
 
+// flip icons are Lucide's flip-horizontal and flip-vertical (ISC license, lucide.dev)
 export function FlipHIcon(p: IconProps) {
-  // mirror left-right: two facing triangles around a dashed vertical axis
   return (
     <Svg {...p}>
-      <path d="M12 3v18" strokeDasharray="2 2" />
-      <path d="M9 7L3 12l6 5z" />
-      <path d="M15 7l6 5-6 5z" />
+      <path d="M12 2v2M12 8v2M12 14v2M12 20v2" />
+      <path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3" />
+      <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3" />
     </Svg>
   );
 }
 
 export function FlipVIcon(p: IconProps) {
-  // flip top-bottom: two facing triangles around a dashed horizontal axis
   return (
     <Svg {...p}>
-      <path d="M3 12h18" strokeDasharray="2 2" />
-      <path d="M7 9l5-6 5 6z" />
-      <path d="M7 15l5 6 5-6z" />
+      <path d="M2 12h2M8 12h2M14 12h2M20 12h2" />
+      <path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3" />
     </Svg>
   );
 }
@@ -105,23 +104,6 @@ export function PencilIcon(p: IconProps) {
   );
 }
 
-export function SunIcon(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4" />
-    </Svg>
-  );
-}
-
-export function MoonIcon(p: IconProps) {
-  return (
-    <Svg {...p}>
-      <path d="M20 14.5A8 8 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z" />
-    </Svg>
-  );
-}
-
 export function CaretIcon(p: IconProps) {
   return (
     <Svg {...p}>
@@ -170,6 +152,27 @@ export function CloseIcon(p: IconProps) {
   return (
     <Svg {...p}>
       <path d="M6 6l12 12M18 6L6 18" />
+    </Svg>
+  );
+}
+
+// pin icons are Lucide's pin and pin-off (ISC license, lucide.dev)
+export function PinIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 17v5" />
+      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+    </Svg>
+  );
+}
+
+export function PinOffIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 17v5" />
+      <path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89" />
+      <path d="m2 2 20 20" />
+      <path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11" />
     </Svg>
   );
 }

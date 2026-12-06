@@ -4,7 +4,8 @@ import { api, ApiError, type ModelReport, type Upload } from "../api";
 import { useDataset } from "../stores/dataset";
 import { useJob } from "../hooks/useJob";
 import { useConfirm } from "../hooks/useConfirm";
-import { AppBar } from "../components/AppBar";
+import { AppBar, ToolGroup, Toolbar } from "../components/AppBar";
+import { PinnedTop } from "../components/PinnedTop";
 import { ImageCard } from "../components/ImageCard";
 import { ImageTable } from "../components/ImageTable";
 import { AnnotateDialog } from "../components/AnnotateDialog";
@@ -17,13 +18,12 @@ import { collectDropped } from "../dropped";
 import { SummaryPanel } from "../components/SummaryPanel";
 import { TrainingPanel } from "../components/TrainingPanel";
 import { Modal } from "../components/Modal";
-import { Menu } from "../components/Menu";
 import { JobProgress } from "../components/JobProgress";
 import {
   SelectionPanel,
   type SelectionChanges,
 } from "../components/SelectionPanel";
-import { CloseIcon, PencilIcon } from "../components/icons";
+import { CloseIcon, PencilIcon, SparklesIcon } from "../components/icons";
 import type { Item, JobState, Status } from "../types";
 import { statusLabel } from "../status";
 import { prettyClass } from "../classname";
@@ -114,7 +114,7 @@ export function DatasetPage() {
   const [dupeGroups, setDupeGroups] = useState<string[][] | null>(null);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [sort, setSort] = useState<"" | "suspect">("");
-  // files dropped on the page, handed to the Add images dialog
+  // files dropped on the page, handed to the Upload images dialog
   const [dropped, setDropped] = useState<Upload[]>([]);
   const [prefs, setPrefs] = useState<ViewPrefs>(getViewPrefs);
   const [page, setPage] = useState(0);
@@ -368,13 +368,24 @@ export function DatasetPage() {
     }
   };
 
+  const undoLatest = async () => {
+    setBanner(null);
+    try {
+      const { undone } = await api.undo(name);
+      notify(`Undid: ${undone}`, "success");
+      refresh();
+    } catch (e) {
+      notify(e instanceof ApiError ? e.message : "Could not undo", "error");
+    }
+  };
+
   const selectVisible = () => visible.forEach((i) => setSelected(i.id, true));
 
   const deleteSelected = async () => {
     const ids = [...selected];
     if (!ids.length) return;
     const ok = await ask({
-      title: "Delete to bin",
+      title: "Delete",
       message: `Move ${ids.length} image${ids.length > 1 ? "s" : ""} to the recycle bin?`,
       confirmLabel: "Delete",
       danger: true,
@@ -589,324 +600,354 @@ export function DatasetPage() {
   };
 
   return (
-    <>
-      <AppBar
-        crumbs={
-          editingName ? (
-            <input
-              autoFocus
-              className={`${field} h-8 w-56 font-semibold`}
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") rename(nameDraft);
-                if (e.key === "Escape") setEditingName(false);
-              }}
-              onBlur={() => rename(nameDraft)}
-              aria-label="Dataset name"
-            />
-          ) : (
-            <span className="flex items-center gap-1">
-              <select
-                value={name}
-                onChange={(e) => nav(`/d/${e.target.value}`)}
-                className={`${field} h-8 font-semibold`}
-                aria-label="Dataset"
-              >
-                {(datasetNames.includes(name)
-                  ? datasetNames
-                  : [name, ...datasetNames]
-                ).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <button
-                onClick={() => {
-                  setNameDraft(name);
-                  setEditingName(true);
+    <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files") || busy) return;
+        e.preventDefault();
+        collectDropped(e.dataTransfer).then((uploads) => {
+          setDropped(uploads);
+          setDialog("add");
+        });
+      }}
+    >
+      <PinnedTop>
+        <AppBar
+          crumbs={
+            editingName ? (
+              <input
+                autoFocus
+                className={`${field} h-8 w-56 font-semibold`}
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") rename(nameDraft);
+                  if (e.key === "Escape") setEditingName(false);
                 }}
-                className="text-muted hover:bg-subtle hover:text-text flex h-8 w-8 items-center justify-center rounded-md"
-                title="Rename dataset"
-                aria-label="Rename dataset"
-              >
-                <PencilIcon className="h-4 w-4" />
-              </button>
-            </span>
-          )
-        }
-        meta={`${s.total} images, ${detail.subjects.length} classes`}
-        actions={
-          <>
-            <button className={btn} onClick={runDedup} disabled={busy}>
-              Find duplicates
-            </button>
-            <button
-              className={btn}
-              onClick={() => runJob(() => api.checkLabels(name))}
-              disabled={busy}
-              title="Predict each image's class from the class names, no training needed"
-            >
-              Check labels
-            </button>
-            <button
-              className={btn}
-              onClick={() => setDialog("crossval")}
-              disabled={busy}
-            >
-              Cross-validate
-            </button>
-            <button
-              className={btn}
-              onClick={() => setDialog("model")}
-              title="Train a model, see its report, export it"
-            >
-              Train
-              {modelReport && (
-                <span className="text-muted font-mono text-xs">
-                  {Math.round(modelReport.overall_accuracy * 100)}%
-                </span>
-              )}
-            </button>
-            <button className={btn} onClick={() => setDialog("exportData")}>
-              Export
-            </button>
-            <Menu
-              label="More"
-              items={[
-                {
-                  label: "Classes and sources",
-                  onSelect: () => setDialog("classes"),
-                },
-                { label: "Add images", onSelect: openAdd, disabled: busy },
-                {
-                  label: "Create splits",
-                  onSelect: () => setDialog("createSplits"),
-                  disabled: detail.locks.splits,
-                  title: detail.locks.splits
-                    ? "Splits are locked for this dataset"
-                    : undefined,
-                },
-                { label: "Sync with storage", onSelect: syncStorage },
-                { label: "Recycle bin", onSelect: () => nav(`/d/${name}/bin`) },
-              ]}
-            />
-            <button
-              className={btnPrimary}
-              onClick={() => setDialog("generate")}
-              disabled={busy}
-            >
-              Fetch images
-            </button>
-          </>
-        }
-      />
-
-      <main
-        className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 py-5"
-        onDragOver={(e) => {
-          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
-        }}
-        onDrop={(e) => {
-          if (!e.dataTransfer.types.includes("Files") || busy) return;
-          e.preventDefault();
-          collectDropped(e.dataTransfer).then((uploads) => {
-            setDropped(uploads);
-            setDialog("add");
-          });
-        }}
-      >
-        {/* class chips: a multi-select filter, All clears it */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted mr-1">Class</span>
-          <Chip
-            on={filters.classes.size === 0}
-            onClick={() => patchFilters({ classes: new Set() })}
-          >
-            All <span className="font-mono opacity-75">{countedTotal}</span>
-          </Chip>
-          {detail.subjects.map((c) => (
-            <Chip
-              key={c}
-              on={filters.classes.has(c)}
-              onClick={() => {
-                const next = new Set(filters.classes);
-                if (next.has(c)) next.delete(c);
-                else next.add(c);
-                patchFilters({ classes: next });
-              }}
-            >
-              {prettyClass(c)}{" "}
-              <span className="font-mono opacity-75">
-                {classCounts[c] ?? 0}
+                onBlur={() => rename(nameDraft)}
+                aria-label="Dataset name"
+              />
+            ) : (
+              <span className="flex items-center gap-1">
+                <select
+                  value={name}
+                  onChange={(e) => nav(`/d/${e.target.value}`)}
+                  className={`${field} h-8 font-semibold`}
+                  aria-label="Dataset"
+                >
+                  {(datasetNames.includes(name)
+                    ? datasetNames
+                    : [name, ...datasetNames]
+                  ).map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => {
+                    setNameDraft(name);
+                    setEditingName(true);
+                  }}
+                  className="text-muted hover:bg-subtle hover:text-text flex h-8 w-8 items-center justify-center rounded-md"
+                  title="Rename dataset"
+                  aria-label="Rename dataset"
+                >
+                  <PencilIcon className="h-4 w-4" />
+                </button>
               </span>
+            )
+          }
+          meta={`${s.total} images, ${detail.subjects.length} classes`}
+        />
+
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 pt-5 pb-3.5">
+          <Toolbar>
+            <ToolGroup label="Add">
+              <button
+                className={btnPrimary}
+                onClick={() => setDialog("generate")}
+                disabled={busy}
+              >
+                <SparklesIcon className="h-4 w-4" />
+                Fetch images
+              </button>
+              <button className={btn} onClick={openAdd} disabled={busy}>
+                Upload images
+              </button>
+              <button className={btn} onClick={() => setDialog("classes")}>
+                Classes and sources
+              </button>
+            </ToolGroup>
+            <ToolGroup label="Clean">
+              <button className={btn} onClick={runDedup} disabled={busy}>
+                Find duplicates
+              </button>
+              <button
+                className={btn}
+                onClick={() => runJob(() => api.checkLabels(name))}
+                disabled={busy}
+                title="Predict each image's class from the class names, no training needed"
+              >
+                Check labels
+              </button>
+            </ToolGroup>
+            <ToolGroup label="Model">
+              <button
+                className={btn}
+                onClick={() => setDialog("createSplits")}
+                disabled={detail.locks.splits}
+                title={
+                  detail.locks.splits
+                    ? "Splits are locked for this dataset"
+                    : undefined
+                }
+              >
+                Create splits
+              </button>
+              <button
+                className={btn}
+                onClick={() => setDialog("crossval")}
+                disabled={busy}
+              >
+                Cross-validate
+              </button>
+              <button
+                className={btn}
+                onClick={() => setDialog("model")}
+                title="Train a model, see its report, export it"
+              >
+                Train
+                {modelReport && (
+                  <span className="text-muted font-mono text-xs">
+                    {Math.round(modelReport.overall_accuracy * 100)}%
+                  </span>
+                )}
+              </button>
+            </ToolGroup>
+            <ToolGroup label="Manage">
+              <button className={btn} onClick={() => setDialog("exportData")}>
+                Export
+              </button>
+              <button className={btn} onClick={syncStorage}>
+                Sync with browser storage
+              </button>
+              <button className={btn} onClick={() => nav(`/d/${name}/bin`)}>
+                Recycle bin
+              </button>
+              <button
+                className={btn}
+                onClick={undoLatest}
+                disabled={busy}
+                title="Undo the newest change"
+              >
+                Undo
+              </button>
+              <button className={btn} onClick={() => nav(`/d/${name}/history`)}>
+                History
+              </button>
+            </ToolGroup>
+          </Toolbar>
+          {/* class chips: a multi-select filter, All clears it */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted mr-1">Class</span>
+            <Chip
+              on={filters.classes.size === 0}
+              onClick={() => patchFilters({ classes: new Set() })}
+            >
+              All <span className="font-mono opacity-75">{countedTotal}</span>
             </Chip>
-          ))}
-          <button
-            onClick={() => setDialog("classes")}
-            className="border-border text-muted hover:text-text h-8 rounded-full border border-dashed px-3"
-          >
-            + Class
-          </button>
-        </div>
-
-        {/* filter bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <label className={`${field} flex min-w-60 flex-1 items-center gap-2`}>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="text-muted shrink-0"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M20 20l-3.5-3.5" />
-            </svg>
-            <input
-              type="search"
-              className="min-w-0 flex-1 bg-transparent outline-none"
-              placeholder="Search id, title, source URL"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search"
-            />
-          </label>
-          <FilterSelect
-            label="Status"
-            value={filters.status}
-            onChange={(v) => patchFilters({ status: v as Filters["status"] })}
-            options={[
-              ["", "Any"],
-              ["pending", statusLabel("pending")],
-              ["valid", statusLabel("valid")],
-            ]}
-          />
-          {hasPredictions && (
-            <FilterSelect
-              label="Sort"
-              value={sort}
-              onChange={(v) => setSort(v as typeof sort)}
-              options={[
-                ["", "Default"],
-                ["suspect", "Likely mislabeled"],
-              ]}
-            />
-          )}
-          {hasPredictions && (
-            <FilterSelect
-              label="Model"
-              value={filters.model}
-              warn={filters.model === "mismatch"}
-              onChange={(v) => patchFilters({ model: v as Filters["model"] })}
-              options={[
-                ["", "Any"],
-                ["mismatch", "Disagrees"],
-                ["correct", "Agrees"],
-              ]}
-            />
-          )}
-          {sourceOptions.length > 1 && (
-            <FilterSelect
-              label="Source"
-              value={filters.source}
-              onChange={(v) => patchFilters({ source: v })}
-              options={[["", "Any"], ...sourceOptions.map((o) => [o, o])]}
-            />
-          )}
-          {splitOptions.length > 0 && (
-            <FilterSelect
-              label="Split"
-              value={filters.split}
-              onChange={(v) => patchFilters({ split: v })}
-              options={[
-                ["", "Any"],
-                ...splitOptions.map((o) => [o, o === "none" ? "No split" : o]),
-              ]}
-            />
-          )}
-          {prefs.view === "grid" && (
-            <FilterSelect
-              label="Size"
-              value={prefs.size}
-              onChange={(v) => updatePrefs({ size: v as ViewPrefs["size"] })}
-              options={[
-                ["s", "Small"],
-                ["m", "Medium"],
-                ["l", "Large"],
-              ]}
-            />
-          )}
-          <div
-            role="group"
-            aria-label="View"
-            className="border-border bg-card flex overflow-hidden rounded-md border"
-          >
-            {(["grid", "table"] as const).map((v, n) => (
-              <button
-                key={v}
-                aria-pressed={prefs.view === v}
-                onClick={() => updatePrefs({ view: v })}
-                className={`h-[34px] px-3 capitalize ${n ? "border-border border-l" : ""} ${
-                  prefs.view === v
-                    ? "bg-subtle font-semibold"
-                    : "hover:bg-subtle"
-                }`}
+            {detail.subjects.map((c) => (
+              <Chip
+                key={c}
+                on={filters.classes.has(c)}
+                onClick={() => {
+                  const next = new Set(filters.classes);
+                  if (next.has(c)) next.delete(c);
+                  else next.add(c);
+                  patchFilters({ classes: next });
+                }}
               >
-                {v}
-              </button>
+                {prettyClass(c)}{" "}
+                <span className="font-mono opacity-75">
+                  {classCounts[c] ?? 0}
+                </span>
+              </Chip>
             ))}
-          </div>
-          <label className="text-muted flex items-center gap-1.5 pl-1">
-            <input
-              type="checkbox"
-              checked={detail.locks.splits}
-              onChange={() => toggleLock("splits")}
-              className="accent-primary"
-            />
-            Lock splits
-          </label>
-          <label className="text-muted flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={detail.locks.review}
-              onChange={() => toggleLock("review")}
-              className="accent-primary"
-            />
-            Lock review
-          </label>
-        </div>
-
-        {banner && (
-          <div
-            className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${BANNER_TONE[banner.tone]}`}
-          >
-            <span>{banner.text}</span>
-            {flaggedIds && (
-              <button
-                className="ml-auto underline hover:opacity-80"
-                onClick={clearFlagged}
-              >
-                Clear filter
-              </button>
-            )}
             <button
-              className={`${flaggedIds ? "" : "ml-auto"} hover:opacity-80`}
-              onClick={() => setBanner(null)}
-              aria-label="Dismiss"
-              title="Dismiss"
+              onClick={() => setDialog("classes")}
+              className="border-border text-muted hover:text-text h-8 rounded-full border border-dashed px-3"
             >
-              <CloseIcon className="h-4 w-4" />
+              + Class
             </button>
           </div>
-        )}
 
-        {job && running && <JobProgress job={job} />}
+          {/* filter bar */}
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              className={`${field} flex min-w-60 flex-1 items-center gap-2`}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="text-muted shrink-0"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                className="min-w-0 flex-1 bg-transparent outline-none"
+                placeholder="Search id, title, source URL"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search"
+              />
+            </label>
+            <FilterSelect
+              label="Status"
+              value={filters.status}
+              onChange={(v) => patchFilters({ status: v as Filters["status"] })}
+              options={[
+                ["", "Any"],
+                ["pending", statusLabel("pending")],
+                ["valid", statusLabel("valid")],
+              ]}
+            />
+            {hasPredictions && (
+              <FilterSelect
+                label="Sort"
+                value={sort}
+                onChange={(v) => setSort(v as typeof sort)}
+                options={[
+                  ["", "Default"],
+                  ["suspect", "Likely mislabeled"],
+                ]}
+              />
+            )}
+            {hasPredictions && (
+              <FilterSelect
+                label="Model"
+                value={filters.model}
+                warn={filters.model === "mismatch"}
+                onChange={(v) => patchFilters({ model: v as Filters["model"] })}
+                options={[
+                  ["", "Any"],
+                  ["mismatch", "Disagrees"],
+                  ["correct", "Agrees"],
+                ]}
+              />
+            )}
+            {sourceOptions.length > 1 && (
+              <FilterSelect
+                label="Source"
+                value={filters.source}
+                onChange={(v) => patchFilters({ source: v })}
+                options={[["", "Any"], ...sourceOptions.map((o) => [o, o])]}
+              />
+            )}
+            {splitOptions.length > 0 && (
+              <FilterSelect
+                label="Split"
+                value={filters.split}
+                onChange={(v) => patchFilters({ split: v })}
+                options={[
+                  ["", "Any"],
+                  ...splitOptions.map((o) => [
+                    o,
+                    o === "none" ? "No split" : o,
+                  ]),
+                ]}
+              />
+            )}
+            {prefs.view === "grid" && (
+              <FilterSelect
+                label="Size"
+                value={prefs.size}
+                onChange={(v) => updatePrefs({ size: v as ViewPrefs["size"] })}
+                options={[
+                  ["s", "Small"],
+                  ["m", "Medium"],
+                  ["l", "Large"],
+                ]}
+              />
+            )}
+            <div
+              role="group"
+              aria-label="View"
+              className="border-border bg-card flex overflow-hidden rounded-md border"
+            >
+              {(["grid", "table"] as const).map((v, n) => (
+                <button
+                  key={v}
+                  aria-pressed={prefs.view === v}
+                  onClick={() => updatePrefs({ view: v })}
+                  className={`h-[34px] px-3 capitalize ${n ? "border-border border-l" : ""} ${
+                    prefs.view === v
+                      ? "bg-subtle font-semibold"
+                      : "hover:bg-subtle"
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <label className="text-muted flex items-center gap-1.5 pl-1">
+              <input
+                type="checkbox"
+                checked={detail.locks.splits}
+                onChange={() => toggleLock("splits")}
+                className="accent-primary"
+              />
+              Lock splits
+            </label>
+            <label className="text-muted flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={detail.locks.review}
+                onChange={() => toggleLock("review")}
+                className="accent-primary"
+              />
+              Lock review
+            </label>
+          </div>
 
+          {banner && (
+            <div
+              className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${BANNER_TONE[banner.tone]}`}
+            >
+              <span>{banner.text}</span>
+              {flaggedIds && (
+                <button
+                  className="ml-auto underline hover:opacity-80"
+                  onClick={clearFlagged}
+                >
+                  Clear filter
+                </button>
+              )}
+              <button
+                className={`${flaggedIds ? "" : "ml-auto"} hover:opacity-80`}
+                onClick={() => setBanner(null)}
+                aria-label="Dismiss"
+                title="Dismiss"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {job && running && <JobProgress job={job} />}
+        </div>
+      </PinnedTop>
+
+      <main className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 pb-5">
         {selected.size > 0 && (
           <SelectionPanel
             count={selected.size}
@@ -920,7 +961,6 @@ export function DatasetPage() {
             onDelete={deleteSelected}
           />
         )}
-
         {detail.items.length === 0 ? (
           <div className="border-border bg-card flex flex-col items-center gap-3 rounded-lg border px-6 py-16 text-center">
             <p className="text-muted">
@@ -932,7 +972,7 @@ export function DatasetPage() {
                 Add classes
               </button>
               <button className={btn} onClick={openAdd}>
-                Add images…
+                Upload images…
               </button>
               <button
                 className={btnPrimary}
@@ -1122,7 +1162,7 @@ export function DatasetPage() {
         onClose={() => setDialog(null)}
       />
       {confirmEl}
-    </>
+    </div>
   );
 }
 
