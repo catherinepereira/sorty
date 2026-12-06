@@ -6,6 +6,7 @@
 
 import { basename, copyFile, join, moveFile, split } from "./fs";
 import { slugify, makeId } from "./ids";
+import { backup } from "./history";
 import { cropFile, flipFile } from "./images";
 import { forget } from "./media";
 import { badRequest, notFound } from "./errors";
@@ -198,6 +199,7 @@ export async function cropItem(
   if (width < 1 || height < 1)
     throw badRequest("Crop box must be at least 1x1 pixels.");
   try {
+    await backup(root, join(root, item.local_path));
     await cropFile(join(root, item.local_path), left, top, width, height);
   } catch (e) {
     throw badRequest(e instanceof Error ? e.message : String(e));
@@ -221,6 +223,7 @@ export async function flipItem(
   const item = findItem(ds, id);
   let size;
   try {
+    await backup(root, join(root, item.local_path));
     size = await flipFile(join(root, item.local_path), axis);
   } catch (e) {
     throw badRequest(e instanceof Error ? e.message : String(e));
@@ -242,6 +245,7 @@ export async function flipItems(
   for (const item of ds.items) {
     if (!wanted.has(item.item_id)) continue;
     try {
+      await backup(root, join(root, item.local_path));
       const size = await flipFile(join(root, item.local_path), axis);
       item.boxes = flipBoxes(item.boxes, axis, size.width, size.height);
       flipped += 1;

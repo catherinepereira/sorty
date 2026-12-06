@@ -196,7 +196,10 @@ export async function addImages(
     }
     addItems(current, saved);
     const n = await pruneMissing(current, root, isBinned);
-    await saveDataset(current, root);
+    await saveDataset(current, root, {
+      action: `Fetched ${saved.length} image${saved.length === 1 ? "" : "s"}`,
+      createdFiles: true,
+    });
     return n;
   });
 

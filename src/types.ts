@@ -51,6 +51,15 @@ export interface DatasetDetail {
   items: Item[];
 }
 
+// one row of a dataset's change history
+export interface HistoryEntry {
+  id: string;
+  at: number;
+  action: string;
+  changed: number;
+  undone_at: number | null;
+}
+
 export type JobState =
   | { id: string; status: "running"; progress: JobProgress }
   | { id: string; status: "done"; progress: JobProgress; result: unknown }

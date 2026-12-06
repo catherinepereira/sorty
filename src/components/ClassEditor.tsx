@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PromptGenerator } from "./PromptGenerator";
+import { btn, field } from "../ui";
 
 /** Edit a list of class names, with optional generation from a description */
 export function ClassEditor({
@@ -58,16 +59,13 @@ export function ClassEditor({
 
       <div className="flex gap-2">
         <input
-          className="border-border focus:border-primary flex-1 rounded-lg border px-3 py-2 text-sm outline-none"
+          className={`${field} min-w-0 flex-1`}
           placeholder="Add a class, or paste a comma-separated list"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && addDraft()}
         />
-        <button
-          onClick={addDraft}
-          className="border-border rounded-lg border px-3 py-2 text-sm"
-        >
+        <button onClick={addDraft} className={`${btn} h-9`}>
           Add
         </button>
       </div>
@@ -77,7 +75,7 @@ export function ClassEditor({
           {classes.map((c, i) => (
             <div key={i} className="flex items-center gap-2">
               <input
-                className="border-border focus:border-primary flex-1 rounded-lg border px-3 py-1.5 text-sm outline-none"
+                className={`${field} h-8 min-w-0 flex-1`}
                 value={c}
                 onChange={(e) => edit(i, e.target.value)}
               />

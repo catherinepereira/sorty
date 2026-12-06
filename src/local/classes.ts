@@ -1,15 +1,16 @@
 /**
  * Delete, rename, and merge whole classes, mirroring sorty/classes.py
  *
- * The desktop app sends removed class folders to the OS recycle bin. A browser has
- * none, so deleting a class removes its folder for good
+ * Deleting a class removes its folder. The files are copied to the dataset history
+ * first, so the delete can be undone
  */
 
 import { join, mkdirs, remove } from "./fs";
 import { slugify } from "./ids";
 import { moveItemToLabel } from "./annotate";
 import { badRequest } from "./errors";
-import { touch, type Dataset, type DatasetItem } from "./store";
+import { backup } from "./history";
+import { isBinned, touch, type Dataset, type DatasetItem } from "./store";
 
 function itemsFor(ds: Dataset, className: string): DatasetItem[] {
   const label = slugify(className);
@@ -22,7 +23,11 @@ export async function deleteClass(
   className: string,
 ): Promise<number> {
   const label = slugify(className);
-  const doomed = new Set(itemsFor(ds, className).map((i) => i.item_id));
+  const items = itemsFor(ds, className);
+  const doomed = new Set(items.map((i) => i.item_id));
+  for (const item of items) {
+    if (!isBinned(item)) await backup(root, join(root, item.local_path));
+  }
   ds.items = ds.items.filter((i) => !doomed.has(i.item_id));
   ds.subjects = ds.subjects.filter((s) => s !== label);
   await remove(join(root, label));

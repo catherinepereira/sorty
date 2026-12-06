@@ -4,6 +4,7 @@ import { Segmented } from "./Segmented";
 import { api } from "../api";
 import { prettyClass } from "../classname";
 import type { Item } from "../types";
+import { field } from "../ui";
 
 const SOURCES = api.sources();
 
@@ -75,7 +76,7 @@ export function GenerateDialog({
 
   return (
     <Modal open={open} onClose={onClose}>
-      <h2 className="text-lg font-semibold">Generate images</h2>
+      <h2 className="text-lg font-semibold">Fetch images</h2>
 
       <div className="mt-5 space-y-5">
         {classes.length > 0 && (
@@ -156,7 +157,7 @@ export function GenerateDialog({
               type="number"
               min={1}
               max={200}
-              className="border-border w-20 rounded-lg border px-2 py-1"
+              className={`${field} w-20`}
               value={count}
               onChange={(e) => setCount(Number(e.target.value))}
             />
@@ -165,7 +166,7 @@ export function GenerateDialog({
       </div>
 
       <ModalActions
-        actionLabel="Generate"
+        actionLabel="Fetch"
         disabled={!ready}
         onCancel={onClose}
         onAction={start}

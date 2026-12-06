@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal, ModalActions } from "./Modal";
 import { api, ApiError } from "../api";
 import { ClassEditor } from "./ClassEditor";
+import { field } from "../ui";
 
 /**
  * Two steps: name the dataset, which creates it, then define its classes and save.
@@ -69,7 +70,7 @@ export function NewDatasetDialog({
           <div className="mt-4 space-y-3">
             <input
               autoFocus
-              className="border-border focus:border-primary w-full rounded-lg border px-3 py-2 outline-none"
+              className={`${field} w-full`}
               placeholder="Name, e.g. Pacific NW birds"
               value={name}
               onChange={(e) => setName(e.target.value)}

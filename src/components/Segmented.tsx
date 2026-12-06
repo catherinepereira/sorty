@@ -1,4 +1,4 @@
-// two-or-more option toggle rendered as one bordered control
+// two-or-more option toggle, styled like the page's Grid/Table switch
 export function Segmented({
   value,
   options,
@@ -9,16 +9,17 @@ export function Segmented({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="border-border bg-card inline-flex rounded-lg border p-0.5 text-sm">
+    <div className="border-border bg-card inline-flex overflow-hidden rounded-md border">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
+          aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1 transition ${
+          className={`border-border h-8 px-3 not-first:border-l ${
             o.value === value
-              ? "bg-primary text-white"
-              : "text-muted hover:text-text"
+              ? "bg-subtle font-semibold"
+              : "text-muted hover:bg-subtle hover:text-text"
           }`}
         >
           {o.label}

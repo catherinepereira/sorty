@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useConfirm } from "../hooks/useConfirm";
-import { AppBar } from "../components/AppBar";
+import { AppBar, Toolbar } from "../components/AppBar";
+import { PinnedTop } from "../components/PinnedTop";
 import { prettyClass } from "../classname";
 import { btn, btnDanger, btnPrimary } from "../ui";
 import type { Item } from "../types";
@@ -38,7 +39,7 @@ export function BinPage() {
   const empty = async () => {
     const ok = await ask({
       title: "Empty the recycle bin",
-      message: `Permanently delete all ${items.length} binned image${items.length > 1 ? "s" : ""}? This cannot be undone.`,
+      message: `Permanently delete all ${items.length} binned image${items.length > 1 ? "s" : ""}? Undo on the History page brings them back.`,
       confirmLabel: "Empty bin",
       danger: true,
     });
@@ -49,21 +50,23 @@ export function BinPage() {
 
   return (
     <>
-      <AppBar
-        crumbs={
-          <>
-            <Link to={`/d/${name}`} className="font-semibold hover:underline">
-              {name}
-            </Link>
-            <span className="text-muted" aria-hidden="true">
-              /
-            </span>
-            <span className="font-semibold">Recycle bin</span>
-          </>
-        }
-        meta={`${items.length} image${items.length === 1 ? "" : "s"}`}
-        actions={
-          <>
+      <PinnedTop>
+        <AppBar
+          crumbs={
+            <>
+              <Link to={`/d/${name}`} className="font-semibold hover:underline">
+                {name}
+              </Link>
+              <span className="text-muted" aria-hidden="true">
+                /
+              </span>
+              <span className="font-semibold">Recycle bin</span>
+            </>
+          }
+          meta={`${items.length} image${items.length === 1 ? "" : "s"}`}
+        />
+        <div className="mx-auto max-w-[1600px] px-6 pt-5 pb-3.5">
+          <Toolbar>
             <Link to={`/d/${name}`} className={btn}>
               Back to dataset
             </Link>
@@ -72,11 +75,11 @@ export function BinPage() {
                 Empty bin
               </button>
             )}
-          </>
-        }
-      />
+          </Toolbar>
+        </div>
+      </PinnedTop>
 
-      <main className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 py-5">
+      <main className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 pb-5">
         {selected.size > 0 && (
           <div className="bg-primary-soft flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
             <span className="text-primary font-semibold">

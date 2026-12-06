@@ -1,29 +1,29 @@
 import { useEffect, type ReactNode } from "react";
+import { btn, btnDangerSolid, btnPrimary } from "../ui";
 
-/** The standard dialog footer: a plain Cancel next to the primary action button. */
+/** The standard dialog footer: Cancel next to the action, styled like the page buttons */
 export function ModalActions({
   cancelLabel = "Cancel",
   actionLabel,
   onCancel,
   onAction,
   disabled = false,
+  danger = false,
 }: {
   cancelLabel?: string;
   actionLabel: ReactNode;
   onCancel: () => void;
   onAction: () => void;
   disabled?: boolean;
+  danger?: boolean;
 }) {
   return (
-    <div className="mt-6 flex justify-end gap-3">
-      <button
-        className="text-muted hover:text-text px-4 py-2"
-        onClick={onCancel}
-      >
+    <div className="mt-6 flex justify-end gap-2">
+      <button className={btn} onClick={onCancel}>
         {cancelLabel}
       </button>
       <button
-        className="bg-primary rounded-md px-4 py-2 font-semibold text-white disabled:opacity-50"
+        className={danger ? btnDangerSolid : btnPrimary}
         disabled={disabled}
         onClick={onAction}
       >
@@ -58,7 +58,7 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`relative w-full ${width} border-border bg-card max-h-[90vh] overflow-y-auto rounded-xl border p-6 shadow-xl`}
+        className={`relative w-full ${width} border-border bg-card max-h-[90vh] overflow-y-auto rounded-lg border p-6 shadow-lg`}
         onClick={(e) => e.stopPropagation()}
       >
         {children}

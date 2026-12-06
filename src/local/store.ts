@@ -7,6 +7,7 @@
 
 import { slugify } from "./ids";
 import { join, readText, walkFiles, writeFile } from "./fs";
+import { record } from "./history";
 
 export type ReviewStatus = "pending" | "valid" | "invalid";
 
@@ -153,7 +154,23 @@ function csvCell(v: string): string {
   return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-export async function saveDataset(ds: Dataset, root: string): Promise<void> {
+/** A description of the change being saved, for the dataset's history */
+export interface Change {
+  action: string;
+  // the change wrote the files of the items it added, so undoing it deletes them
+  createdFiles?: boolean;
+}
+
+/** Write the manifest. With a change, the difference from the manifest on disk goes to the history */
+export async function saveDataset(
+  ds: Dataset,
+  root: string,
+  change?: Change,
+): Promise<void> {
+  if (change && (await hasManifest(root))) {
+    const prev = await loadDataset(root);
+    await record(root, prev, ds, change.action, change.createdFiles ?? false);
+  }
   await writeFile(metaPath(root, "manifest.json"), JSON.stringify(ds, null, 2));
   const rows = [["filename", "label", "source"]];
   for (const item of ds.items) {

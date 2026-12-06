@@ -5,6 +5,7 @@ import { api, ApiError } from "../api";
 import type { DatasetSummaryStats } from "../types";
 import { prettyClass } from "../classname";
 import { humanBytes } from "../format";
+import { field } from "../ui";
 
 /**
  * A summary of what the dataset export contains, with layout options and a download
@@ -112,7 +113,7 @@ export function ExportDatasetDialog({
                   type="number"
                   min={1}
                   max={90}
-                  className="border-border w-20 rounded-lg border px-2 py-1"
+                  className={`${field} w-20`}
                   value={testPercent}
                   onChange={(e) => setTestPercent(Number(e.target.value))}
                 />
@@ -121,7 +122,7 @@ export function ExportDatasetDialog({
                 Seed
                 <input
                   type="number"
-                  className="border-border w-24 rounded-lg border px-2 py-1"
+                  className={`${field} w-24`}
                   value={seed}
                   onChange={(e) => setSeed(Number(e.target.value))}
                 />

@@ -50,3 +50,21 @@ export function setViewPrefs(prefs: ViewPrefs) {
     // ignore quota or privacy-mode errors, the prefs won't persist
   }
 }
+
+const PIN_KEY = "sorty.pinHeader";
+
+export function getPinHeader(): boolean {
+  try {
+    return localStorage.getItem(PIN_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setPinHeader(pinned: boolean) {
+  try {
+    localStorage.setItem(PIN_KEY, pinned ? "1" : "0");
+  } catch {
+    // ignore quota or privacy-mode errors, the choice won't persist
+  }
+}

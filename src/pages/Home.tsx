@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import type { DatasetSummary } from "../types";
-import { AppBar } from "../components/AppBar";
+import { AppBar, ToolGroup, Toolbar } from "../components/AppBar";
+import { PinnedTop } from "../components/PinnedTop";
 import { NewDatasetDialog } from "../components/NewDatasetDialog";
 import { useConfirm } from "../hooks/useConfirm";
 import { btn, btnDanger, btnPrimary } from "../ui";
@@ -95,25 +96,32 @@ export function Home() {
 
   return (
     <>
-      <AppBar
-        crumbs={<span className="font-semibold">Datasets</span>}
-        meta={datasets && `${datasets.length} in this browser`}
-        actions={
-          <>
-            <button className={btn} onClick={syncAll} disabled={syncing}>
-              {syncing ? "Syncing" : "Sync"}
-            </button>
-            {importButton}
-            <button className={btnPrimary} onClick={() => setDialogOpen(true)}>
-              New dataset…
-            </button>
-          </>
-        }
-      />
+      <PinnedTop>
+        <AppBar
+          crumbs={<span className="font-semibold">Datasets</span>}
+          meta={datasets && `${datasets.length} in this browser`}
+        />
+        <div className="mx-auto max-w-[1600px] px-6 pt-5 pb-3.5">
+          <Toolbar>
+            <ToolGroup label="Datasets">
+              <button
+                className={btnPrimary}
+                onClick={() => setDialogOpen(true)}
+              >
+                New dataset…
+              </button>
+              {importButton}
+              <button className={btn} onClick={syncAll} disabled={syncing}>
+                {syncing ? "Syncing" : "Sync"}
+              </button>
+            </ToolGroup>
+          </Toolbar>
+        </div>
+      </PinnedTop>
 
-      <main className="mx-auto max-w-[1600px] px-6 py-5">
+      <main className="mx-auto flex max-w-[1600px] flex-col gap-3.5 px-6 pb-5">
         {error && (
-          <p className="border-bad-line bg-bad/10 text-bad mb-3 rounded-lg border px-3 py-2">
+          <p className="border-bad-line bg-bad/10 text-bad rounded-lg border px-3 py-2">
             {error}
           </p>
         )}
