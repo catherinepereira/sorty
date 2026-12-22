@@ -16,6 +16,8 @@ import {
   CloseIcon,
   CopyIcon,
   CropIcon,
+  EyeIcon,
+  EyeOffIcon,
   FlipHIcon,
   FlipVIcon,
   TrashIcon,
@@ -84,6 +86,13 @@ export function AnnotateDialog({
   const [boxBusy, setBoxBusy] = useState(false);
   const [boxError, setBoxError] = useState("");
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  // kept while stepping through images, so hiding boxes once hides them on every image
+  const [showBoxes, setShowBoxes] = useState(true);
+  // fill 70vh or the dialog's width, whichever comes first, scaling small images up
+  const fit = natural
+    ? { width: `min(100%, calc(70vh * ${natural.w / natural.h}))` }
+    : undefined;
+  const imgClass = natural ? "block w-full" : "block max-h-[70vh] max-w-full";
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -331,7 +340,7 @@ export function AnnotateDialog({
   ).map((c) => ({ value: c, label: prettyClass(c) }));
 
   return (
-    <Modal open onClose={onClose} width="max-w-xl">
+    <Modal open onClose={onClose} width="max-w-5xl">
       {onPrev && (
         <button
           onClick={onPrev}
@@ -445,6 +454,7 @@ export function AnnotateDialog({
           <div className="bg-bg flex justify-center rounded-lg">
             <div
               className="relative cursor-crosshair touch-none select-none"
+              style={fit}
               onPointerDown={startDrag}
               onPointerMove={moveDrag}
               onPointerUp={endDrag}
@@ -455,7 +465,7 @@ export function AnnotateDialog({
                 src={current.url}
                 alt={prettyClass(current.label)}
                 draggable={false}
-                className="block max-h-[60vh] max-w-full"
+                className={imgClass}
               />
               {cursor && (
                 <>
@@ -486,6 +496,7 @@ export function AnnotateDialog({
           <div className="bg-bg flex justify-center rounded-lg">
             <div
               className="relative cursor-crosshair touch-none select-none"
+              style={fit}
               onPointerDown={startDrag}
               onPointerMove={moveDrag}
               onPointerUp={endBoxDrag}
@@ -501,7 +512,7 @@ export function AnnotateDialog({
                     h: e.currentTarget.naturalHeight,
                   })
                 }
-                className="block max-h-[60vh] max-w-full"
+                className={imgClass}
               />
               {/* saved boxes, each click-to-delete via a small handle */}
               {natural &&
@@ -549,7 +560,7 @@ export function AnnotateDialog({
           </div>
         ) : (
           <div className="bg-bg flex justify-center rounded-lg">
-            <div className="relative">
+            <div className="relative" style={fit}>
               <img
                 src={current.url}
                 alt={prettyClass(current.label)}
@@ -559,10 +570,29 @@ export function AnnotateDialog({
                     h: e.currentTarget.naturalHeight,
                   })
                 }
-                className="block max-h-[60vh] max-w-full rounded-lg"
+                className={`${imgClass} rounded-lg`}
               />
-              {current.boxes.length > 0 && (
+              {current.boxes.length > 0 && showBoxes && (
                 <BoxOverlay boxes={current.boxes} natural={natural} />
+              )}
+              {current.boxes.length > 0 && (
+                <button
+                  onClick={() => setShowBoxes((v) => !v)}
+                  aria-pressed={!showBoxes}
+                  className="border-border bg-card/90 text-muted hover:text-text absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-md border shadow-sm"
+                  title={
+                    showBoxes ? "Hide detection boxes" : "Show detection boxes"
+                  }
+                  aria-label={
+                    showBoxes ? "Hide detection boxes" : "Show detection boxes"
+                  }
+                >
+                  {showBoxes ? (
+                    <EyeIcon className="h-4 w-4" />
+                  ) : (
+                    <EyeOffIcon className="h-4 w-4" />
+                  )}
+                </button>
               )}
             </div>
           </div>
