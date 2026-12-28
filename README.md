@@ -34,6 +34,8 @@ Sorty 2.0, the successor to the desktop [Sorty](https://github.com/catherinepere
 - Undo the last change, step by step, and see every change on the dataset's History page.
   The last 50 changes are kept
 - Image view with crop, flip, bounding boxes, duplicate, and keyboard shortcuts
+- Pose skeleton in the image view: BlazePose draws its 33 body landmarks over the person in
+  the image. The model (9 MB) downloads on first use and nothing is saved to the dataset
 - Deleted images go to a recycle bin and can be restored
 
 ### Find bad images
@@ -111,7 +113,11 @@ reflect.cv and the other way around.
 - The in-browser model makes up a name now and then ("Mergansium" among real ducks).
   Results come back as checkboxes so they can be reviewed before adding.
 - transformers.js fetches its onnxruntime wasm from jsDelivr and the models from Hugging
-  Face.
+  Face. The pose skeleton's MediaPipe wasm comes from jsDelivr and its model from Google
+  Cloud Storage.
+- The pose skeleton covers one person per image.
+- `@mediapipe/tasks-vision` is pinned to 0.10.35. Version 1.x sends usage metrics to Google
+  with no option to turn them off.
 - Opening a folder needs the File System Access API: Chrome and Edge have it, Brave only
   with `brave://flags/#file-system-access-api` turned on, Firefox and Safari not at all.
   After a browser restart, Sorty asks for access to the folder again.

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { Select } from "./Select";
 import { BoxOverlay } from "./BoxOverlay";
+import { LEFT_COLOR, PoseOverlay, RIGHT_COLOR } from "./PoseOverlay";
 import { boxColor } from "../boxcolor";
 import { prettyClass } from "../classname";
 import { api, ApiError } from "../api";
+import { detectPose, type PosePoint } from "../local/pose";
 import { useDataset } from "../stores/dataset";
 import type { Box, Item, Status } from "../types";
 import { statusLabel } from "../status";
@@ -20,6 +22,7 @@ import {
   EyeOffIcon,
   FlipHIcon,
   FlipVIcon,
+  PoseIcon,
   TrashIcon,
 } from "./icons";
 import { btnPrimary, iconBtn } from "../ui";
@@ -30,6 +33,10 @@ type FileDetails = {
   bytes: number | null;
   ingested: number | null;
 };
+
+type PoseState =
+  | { status: "loading" | "none" | "error" }
+  | { status: "found"; points: PosePoint[] };
 
 // the drag selection over the image, in displayed pixels
 type CropRect = { x: number; y: number; w: number; h: number };
@@ -88,6 +95,9 @@ export function AnnotateDialog({
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   // kept while stepping through images, so hiding boxes once hides them on every image
   const [showBoxes, setShowBoxes] = useState(true);
+  // also kept while stepping, so every image is posed until it's turned off
+  const [showPose, setShowPose] = useState(false);
+  const [pose, setPose] = useState<PoseState>({ status: "loading" });
   // fill 70vh or the dialog's width, whichever comes first, scaling small images up
   const fit = natural
     ? { width: `min(100%, calc(70vh * ${natural.w / natural.h}))` }
@@ -121,6 +131,25 @@ export function AnnotateDialog({
         .catch(() => {});
     }
   }, [item, datasetName]);
+
+  // an edited image gets a new URL, so crops and flips are posed again
+  const url = current?.url;
+  useEffect(() => {
+    if (!showPose || !url) return;
+    let stale = false;
+    setPose({ status: "loading" });
+    detectPose(url)
+      .then((points) => {
+        if (!stale)
+          setPose(points ? { status: "found", points } : { status: "none" });
+      })
+      .catch(() => {
+        if (!stale) setPose({ status: "error" });
+      });
+    return () => {
+      stale = true;
+    };
+  }, [showPose, url]);
 
   // latest handlers for the window-level key listener, which is bound once per open
   const keyActions = useRef<{
@@ -407,6 +436,19 @@ export function AnnotateDialog({
             <BoxIcon className="h-4 w-4" />
           </button>
           <button
+            onClick={() => setShowPose((v) => !v)}
+            aria-pressed={showPose}
+            className={
+              showPose
+                ? "border-primary bg-primary flex h-8 w-8 items-center justify-center rounded-md border text-white"
+                : iconBtn
+            }
+            title="Show pose skeleton (BlazePose)"
+            aria-label="Show pose skeleton"
+          >
+            <PoseIcon className="h-4 w-4" />
+          </button>
+          <button
             onClick={() => applyFlip("y")}
             disabled={flipBusy}
             className={iconBtn}
@@ -572,6 +614,9 @@ export function AnnotateDialog({
                 }
                 className={`${imgClass} rounded-lg`}
               />
+              {showPose && pose.status === "found" && (
+                <PoseOverlay points={pose.points} />
+              )}
               {current.boxes.length > 0 && showBoxes && (
                 <BoxOverlay boxes={current.boxes} natural={natural} />
               )}
@@ -597,6 +642,8 @@ export function AnnotateDialog({
             </div>
           </div>
         )}
+
+        {showPose && !cropping && !boxing && <PoseNote pose={pose} />}
 
         {cropping && (
           <div className="flex flex-wrap items-center gap-3">
@@ -704,6 +751,38 @@ export function AnnotateDialog({
         </div>
       </div>
     </Modal>
+  );
+}
+
+function PoseNote({ pose }: { pose: PoseState }) {
+  if (pose.status === "error")
+    return <p className="text-bad text-sm">Could not run the pose model</p>;
+  if (pose.status === "found")
+    return (
+      <p className="text-muted flex flex-wrap items-center gap-x-4 text-sm">
+        <Swatch color={LEFT_COLOR} label="Subject's left" />
+        <Swatch color={RIGHT_COLOR} label="Subject's right" />
+        <span>Faint joints are hidden or out of frame</span>
+      </p>
+    );
+  return (
+    <p className="text-muted text-sm">
+      {pose.status === "loading"
+        ? "Finding the pose. The first time downloads the model"
+        : "No person found in this image"}
+    </p>
+  );
+}
+
+function Swatch({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span
+        className="h-2.5 w-2.5 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+      {label}
+    </span>
   );
 }
 

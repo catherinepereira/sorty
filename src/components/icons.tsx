@@ -64,6 +64,16 @@ export function BoxIcon(p: IconProps) {
   );
 }
 
+export function PoseIcon(p: IconProps) {
+  // a stick figure with raised arms
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="5" r="2" />
+      <path d="M12 9v6M5 7l7 3 7-3M8 21l4-6 4 6" />
+    </Svg>
+  );
+}
+
 export function DownloadIcon(p: IconProps) {
   return (
     <Svg {...p}>
