@@ -288,6 +288,15 @@ export async function flipItems(
   return flipped;
 }
 
+export function setDescription(
+  ds: Dataset,
+  id: string,
+  description: string,
+): void {
+  findItem(ds, id).description = description.trim();
+  touch(ds);
+}
+
 export function setStatus(ds: Dataset, id: string, status: ReviewStatus): void {
   findItem(ds, id).review_status = status;
   touch(ds);

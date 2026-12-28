@@ -26,6 +26,8 @@ export interface Item {
   predicted: string | null;
   // the model's probability for predicted, null when unknown (a desktop prediction)
   predicted_score: number | null;
+  // a sentence about the image, empty until one is typed or generated
+  description: string;
   // which split the image sits in ("train" | "test" | "valid"), null for flat class folders
   split: string | null;
   // detection boxes in COCO pixel coordinates, empty for images with none

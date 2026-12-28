@@ -63,6 +63,7 @@ export function ExportDatasetDialog({
       <h2 className="text-lg font-semibold">Export dataset</h2>
       <p className="text-muted mt-1 text-sm">
         Downloads a zip of the dataset. Images in the recycle bin are left out.
+        An image with a description gets a .txt file beside it.
       </p>
 
       <dl className="mt-5 space-y-1 text-sm">

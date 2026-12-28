@@ -253,11 +253,20 @@ export function DatasetPage() {
       added?: number;
       skipped?: number;
       failed?: number;
+      described?: number;
     } | null;
     if (result && result.mismatched !== undefined) {
       notify(
         `The model predicted ${result.predicted} images, ${result.mismatched} disagree with their label. Sort by Likely mislabeled or set Model to Disagrees to review them.`,
         "success",
+      );
+    } else if (result && result.described !== undefined) {
+      const failed = result.failed ? `, ${result.failed} failed` : "";
+      notify(
+        result.described || failed
+          ? `Described ${result.described} image${result.described === 1 ? "" : "s"}${failed}. Open an image to read or edit its description.`
+          : "Every image already has a description.",
+        result.described ? "success" : "info",
       );
     } else if (result && result.added !== undefined) {
       const extra = [
@@ -716,6 +725,14 @@ export function DatasetPage() {
                 title="Predict each image's class from the class names, no training needed"
               >
                 Check labels
+              </button>
+              <button
+                className={btn}
+                onClick={() => runJob(() => api.describeMissing(name))}
+                disabled={busy}
+                title="Write a sentence about each image that has no description"
+              >
+                Describe images
               </button>
             </ToolGroup>
             <ToolGroup label="Model">

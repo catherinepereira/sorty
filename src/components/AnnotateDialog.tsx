@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { Select } from "./Select";
+import { DescriptionField } from "./DescriptionField";
 import { BoxOverlay } from "./BoxOverlay";
 import { LEFT_COLOR, PoseOverlay, RIGHT_COLOR } from "./PoseOverlay";
 import { boxColor } from "../boxcolor";
@@ -184,9 +185,10 @@ export function AnnotateDialog({
 
   if (!current) return null;
 
-  // update both the store (so the grid reflects the change) and the modal's own copy
+  // update both the store (so the grid reflects the change) and the modal's own copy,
+  // unless the modal has moved to another image since the change started
   const applied = (updated: Item) => {
-    setCurrent(updated);
+    setCurrent((c) => (c?.id === updated.id ? updated : c));
     replaceItem(updated);
   };
 
@@ -708,6 +710,12 @@ export function AnnotateDialog({
         )}
 
         <hr className="border-border" />
+
+        <DescriptionField
+          item={current}
+          datasetName={datasetName}
+          onUpdated={applied}
+        />
 
         <ItemDetail item={current} dims={dims} />
 

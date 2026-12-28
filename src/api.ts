@@ -25,6 +25,7 @@ import { REGISTRY } from "./local/sources";
 import { addImages } from "./local/generate";
 import { findDuplicateGroups } from "./local/clean";
 import { crossval, modelInfo, trainFull } from "./local/classify";
+import { describeMissing, describeOne } from "./local/describe";
 import { checkLabels } from "./local/labelcheck";
 import { addUploads, importZip, type Upload } from "./local/importer";
 import { fileInfo, refreshManifest, summarize } from "./local/summary";
@@ -85,6 +86,23 @@ async function load(name: string): Promise<{ ds: Dataset; root: string }> {
   return { ds: await loadDataset(root), root };
 }
 
+async function saveDescription(
+  name: string,
+  id: string,
+  description: string,
+  action: string,
+) {
+  const { item, root } = await edit(
+    name,
+    (ds, root) => {
+      annotate.setDescription(ds, id, description);
+      return { item: annotate.findItem(ds, id), root };
+    },
+    action,
+  );
+  return { item: await itemView(item, root) };
+}
+
 /**
  * Load, change, and save a dataset under its lock. describe names the change in the
  * dataset's history, from the change's result when it depends on it.
@@ -133,6 +151,7 @@ async function itemView(item: DatasetItem, root: string): Promise<Item> {
     filename: parts[parts.length - 1],
     predicted: item.predicted_label,
     predicted_score: item.predicted_score,
+    description: item.description,
     split: annotate.itemSplit(item.local_path),
     boxes: item.boxes,
   };
@@ -354,6 +373,20 @@ export const api = {
     );
     return { item: await itemView(item, root) };
   },
+  setDescription: (name: string, id: string, description: string) =>
+    saveDescription(name, id, description, `Edited the description of ${id}`),
+  /** Write one image's description with the captioning model and save it */
+  describeItem: async (
+    name: string,
+    id: string,
+    onMessage: (message: string) => void,
+  ) =>
+    saveDescription(
+      name,
+      id,
+      await describeOne(name, id, onMessage),
+      `Described ${id}`,
+    ),
   flipItems: (name: string, ids: string[], axis: "x" | "y") =>
     edit(
       name,
@@ -452,6 +485,10 @@ export const api = {
   checkLabels: async (name: string) => {
     await load(name);
     return { job_id: jobs.submit((p) => checkLabels(name, p)) };
+  },
+  describeMissing: async (name: string) => {
+    await load(name);
+    return { job_id: jobs.submit((p) => describeMissing(name, p)) };
   },
   dedup: async (name: string) => {
     const { ds, root } = await load(name);

@@ -122,6 +122,7 @@ export async function exportDataset(
         );
 
   const entries: [string, Blob | Uint8Array][] = [];
+  const captionNames = new Set<string>();
   for (const item of live) {
     const file = await readFile(join(root, item.local_path));
     if (!file) continue;
@@ -130,6 +131,14 @@ export async function exportDataset(
         ? exportName(item.local_path)
         : `${testIds.has(item.item_id) ? "test" : "train"}/${item.label}/${basename(item.local_path)}`;
     entries.push([name, file]);
+    if (item.description) {
+      // robin.txt beside robin.jpg, the layout image-text training tools read. When
+      // robin.png is there too, its text goes in robin.png.txt
+      const stem = name.replace(/\.[^./]+$/, "");
+      const caption = `${captionNames.has(stem) ? name : stem}.txt`;
+      captionNames.add(stem);
+      entries.push([caption, new TextEncoder().encode(item.description)]);
+    }
   }
   if (testIds === null) {
     // rewrite manifest paths to the zip layout so a re-import lines up

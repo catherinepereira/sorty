@@ -31,6 +31,8 @@ export interface DatasetItem {
   predicted_label: string | null;
   // browser-only, the model's probability for predicted_label. Desktop Sorty drops it on save
   predicted_score: number | null;
+  // browser-only, a sentence typed by hand or written by the captioning model
+  description: string;
   boxes: Box[];
 }
 
@@ -81,6 +83,7 @@ export function newItem(
     deleted_at: null,
     predicted_label: null,
     predicted_score: null,
+    description: "",
     boxes: [],
     ...fields,
   };

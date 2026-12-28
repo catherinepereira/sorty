@@ -36,6 +36,9 @@ Sorty 2.0, the successor to the desktop [Sorty](https://github.com/catherinepere
 - Image view with crop, flip, bounding boxes, duplicate, and keyboard shortcuts
 - Pose skeleton in the image view: BlazePose draws its 33 body landmarks over the person in
   the image. The model (9 MB) downloads on first use and nothing is saved to the dataset
+- Image descriptions, typed by hand or written by
+  [Florence-2](https://huggingface.co/onnx-community/Florence-2-base), for one image or every
+  image without one. The model (333 MB with WebGPU, 275 MB without) downloads on first use
 - Deleted images go to a recycle bin and can be restored
 
 ### Find bad images
@@ -64,7 +67,8 @@ were calibrated on.
   report has accuracy, per-class precision and recall, a confusion matrix, and a history
   of runs
 - Seeded train/test/valid splits per class, with locks for splits and review
-- Export the dataset as a zip in class folders, or split into `train/` and `test/`
+- Export the dataset as a zip in class folders, or split into `train/` and `test/`. An image
+  with a description gets a `.txt` file of the same name beside it
 - Export the trained model: the classifier head as JSON plus the image encoder as ONNX
 
 ## Generating classes
@@ -115,6 +119,8 @@ reflect.cv and the other way around.
 - transformers.js fetches its onnxruntime wasm from jsDelivr and the models from Hugging
   Face. The pose skeleton's MediaPipe wasm comes from jsDelivr and its model from Google
   Cloud Storage.
+- Descriptions are one general sentence and can be wrong. Without WebGPU each takes about 8
+  seconds.
 - The pose skeleton covers one person per image.
 - `@mediapipe/tasks-vision` is pinned to 0.10.35. Version 1.x sends usage metrics to Google
   with no option to turn them off.
